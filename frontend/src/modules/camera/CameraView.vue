@@ -4,6 +4,7 @@ import { NCheckbox, NSelect } from "naive-ui";
 import { computed, onMounted, reactive, ref } from "vue";
 
 import { useAppFeedback } from "@/composables/useAppFeedback";
+import { pushGlobalLog } from "@/shell/useGlobalLogs";
 
 interface CameraClipItem {
   file_name: string;
@@ -90,9 +91,18 @@ async function scanPreview(): Promise<void> {
   if (loading.value || applying.value) return;
   loading.value = true;
   try {
-    result.value = await requestCamera("/api/camera/preview");
+    const data = await requestCamera("/api/camera/preview");
+    result.value = data;
+    pushGlobalLog({
+      module: "camera",
+      level: "info",
+      tag: "SCAN",
+      message: `扫描媒体池「${data.project}」完成：共 ${data.total_scanned} 条，待写入 ${data.will_change} 条，未匹配 ${data.unmatched} 条`,
+    });
   } catch (error) {
-    feedback.message.error(error instanceof Error ? error.message : "扫描媒体池失败");
+    const msg = error instanceof Error ? error.message : "扫描媒体池失败";
+    pushGlobalLog({ module: "camera", level: "error", tag: "SCAN", message: msg });
+    feedback.message.error(msg);
   } finally {
     loading.value = false;
   }
@@ -110,12 +120,15 @@ async function applyChanges(): Promise<void> {
 
   applying.value = true;
   try {
-    result.value = await requestCamera("/api/camera/apply");
-    feedback.message.success(
-      `已写入 ${result.value.will_change} 条素材的 ${config.target_property}${result.value.saved ? "，工程已保存" : ""}`,
-    );
+    const data = await requestCamera("/api/camera/apply");
+    result.value = data;
+    const msg = `已写入 ${data.will_change} 条素材的 ${config.target_property}${data.saved ? "，工程已保存" : ""}`;
+    pushGlobalLog({ module: "camera", level: "success", tag: "APPLY", message: msg });
+    feedback.message.success(msg);
   } catch (error) {
-    feedback.message.error(error instanceof Error ? error.message : "写入摄像机编号失败");
+    const msg = error instanceof Error ? error.message : "写入摄像机编号失败";
+    pushGlobalLog({ module: "camera", level: "error", tag: "APPLY", message: msg });
+    feedback.message.error(msg);
   } finally {
     applying.value = false;
   }

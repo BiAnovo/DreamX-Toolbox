@@ -4,7 +4,6 @@ import { NDropdown, NSpin } from "naive-ui";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { ApiError } from "@/api/client";
-import BatchPanel from "@/components/BatchPanel.vue";
 import PreflightModal from "@/components/PreflightModal.vue";
 import ProfileBand from "@/components/ProfileBand.vue";
 import ProgressPanel from "@/components/ProgressPanel.vue";
@@ -411,8 +410,6 @@ async function retryFailed(): Promise<void> {
         />
       </template>
     </main>
-
-    <BatchPanel v-if="!loading" @refresh="refreshProject" />
 
     <PreflightModal
       v-model:show="showPreflight"

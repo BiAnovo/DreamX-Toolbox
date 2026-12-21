@@ -4,8 +4,6 @@ import {
   ArrowRight,
   AudioLines,
   Check,
-  ChevronDown,
-  ChevronUp,
   MoreHorizontal,
   Pause,
   Play,
@@ -28,7 +26,7 @@ import type {
   WorkbenchItem,
 } from '../types/workspace'
 
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
   engineOnline?: boolean
 }>(), {
   engineOnline: true,
@@ -43,9 +41,6 @@ const processedConflictCount = computed(() => workspaceStore.summary.processedCo
 const processedWarningCount = computed(() => workspaceStore.summary.processedUnclassified)
 const isBusy = computed(() => workspaceStore.isBusy)
 const canDeletePreset = computed(() => workspaceStore.presets.length > 1)
-const canExportLogs = computed(() =>
-  Boolean(workspaceStore.summary.processed.length || workspaceStore.consoleLogs.length || workspaceStore.lastExportBundle),
-)
 
 const pendingExportCount = computed(() =>
   workspaceStore.processedItems.filter((item: WorkbenchItem) => item.executionStatus !== 'succeeded').length,
@@ -164,7 +159,6 @@ const perItemDescriptionSegments = computed(() =>
 const importScope = ref<ImportMode>('flat')
 const filePickerRef = ref<HTMLInputElement | null>(null)
 const pendingDropActive = ref(false)
-const consoleDrawerOpen = ref(false)
 const draggedSegmentIndex = ref<number | null>(null)
 const dragOverSegmentIndex = ref<number | null>(null)
 const activeSegmentId = ref<string | null>(null)
@@ -1222,86 +1216,6 @@ onUnmounted(() => {
         </div>
       </div>
     </section>
-
-    <!-- Scoped Collapsible Log Drawer (Confined Inside Audio Viewport) -->
-    <section
-      class="log-drawer"
-      :class="{ 'is-open': consoleDrawerOpen }"
-      :aria-hidden="!consoleDrawerOpen"
-    >
-      <div class="log-drawer-head">
-        <div class="log-drawer-title">
-          <span>运行日志</span>
-          <span class="pool-count">{{ workspaceStore.consoleLogs.length }}</span>
-        </div>
-        <div class="log-drawer-actions">
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="isBusy" @click="workspaceStore.runStartupChecks()">自检</button>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="isBusy" @click="workspaceStore.openErrorCodesModal()">错误码</button>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="isBusy || !canExportLogs" @click="workspaceStore.exportLogs('manual')">导出日志</button>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="isBusy" @click="workspaceStore.clearLogs()">清空</button>
-          <button type="button" class="btn btn-ghost btn-sm btn-icon" title="收起日志" @click="consoleDrawerOpen = false">
-            <ChevronDown :size="14" />
-          </button>
-        </div>
-      </div>
-      <div class="log-list" id="consoleLogList">
-        <div v-if="!workspaceStore.consoleLogs.length" class="log-empty">当前批次暂无控制台记录。</div>
-        <div
-          v-for="log in workspaceStore.consoleLogs"
-          :key="log.id"
-          class="log-entry"
-          :class="log.level"
-        >
-          <span class="log-ts">[{{ workspaceStore.formatDateTime(log.timestamp).split(' ')[1] || '--:--:--' }}]</span>
-          <span class="log-tag">{{ log.action }}</span>
-          <button v-if="log.code" type="button" class="log-code-chip" @click="workspaceStore.openErrorCodesModal()">{{ log.code }}</button>
-          <span class="log-msg">{{ log.message }}</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. Minimal 32px Bottom Status Bar (Aligned with Deliver BatchPanel) -->
-    <footer class="bottom-bar">
-      <div class="bottom-bar-left">
-        <span class="runtime-status">
-          <span class="status-dot-sm" :class="{ 'is-offline': !props.engineOnline }" />
-          <span>{{ props.engineOnline ? '音频运行时就绪' : '音频运行时未连接' }}</span>
-          <span class="mono runtime-addr">127.0.0.1:4317</span>
-        </span>
-        <span class="bar-sep" aria-hidden="true">|</span>
-        <button
-          type="button"
-          class="bottom-stat-btn"
-          :class="{ 'is-active': workspaceStore.activeSummaryFilter === 'pending' }"
-          @click="workspaceStore.toggleSummaryFilter('pending')"
-        >
-          待处理 <strong>{{ workspaceStore.summary.pending.length }}</strong>
-        </button>
-        <button
-          type="button"
-          class="bottom-stat-btn"
-          :class="{ 'is-active': workspaceStore.activeSummaryFilter === 'processed' }"
-          @click="workspaceStore.toggleSummaryFilter('processed')"
-        >
-          已处理 <strong>{{ workspaceStore.summary.processed.length }}</strong>
-        </button>
-        <button
-          type="button"
-          class="bottom-stat-btn"
-          :class="{ 'is-danger': processedConflictCount > 0, 'is-active': workspaceStore.activeSummaryFilter === 'cf' }"
-          @click="workspaceStore.toggleSummaryFilter('cf')"
-        >
-          冲突 <strong>{{ processedConflictCount }}</strong>
-        </button>
-      </div>
-
-      <div class="bottom-bar-right">
-        <button type="button" class="bottom-stat-btn" @click="consoleDrawerOpen = !consoleDrawerOpen">
-          运行日志 ({{ workspaceStore.consoleLogs.length }})
-          <ChevronUp :size="12" class="log-chevron" :class="{ 'is-rotated': consoleDrawerOpen }" />
-        </button>
-      </div>
-    </footer>
 
     <!-- ====================================================================
          Teleported Lightweight Popovers & Menus

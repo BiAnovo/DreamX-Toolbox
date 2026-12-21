@@ -12,6 +12,7 @@ import {
 import { NTooltip } from "naive-ui";
 import { computed, ref } from "vue";
 
+import GlobalConsoleBar from "@/shell/GlobalConsoleBar.vue";
 import { useTheme } from "@/shell/useTheme";
 import { useWorkspaceStore } from "@/stores/workspace";
 
@@ -188,7 +189,13 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
       </aside>
 
       <div class="toolbox-viewport">
-        <slot />
+        <div class="toolbox-module-host">
+          <slot />
+        </div>
+        <GlobalConsoleBar
+          :active-route="activeRoute"
+          :audio-engine-online="audioEngineOnline"
+        />
       </div>
     </div>
   </div>
@@ -488,6 +495,7 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
 }
 
 .toolbox-viewport {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -495,5 +503,14 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
   flex-direction: column;
   overflow: hidden;
   background: var(--bg-canvas);
+}
+
+.toolbox-module-host {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
 }
 </style>
