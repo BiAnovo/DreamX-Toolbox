@@ -2,6 +2,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  AudioLines,
   Check,
   ChevronDown,
   ChevronUp,
@@ -973,27 +974,27 @@ onUnmounted(() => {
         <div class="pool-list" id="pendingList">
           <div
             v-if="!workspaceStore.pendingItems.length"
-            class="empty-dropzone"
-            :class="{ 'is-dragover': pendingDropActive }"
+            class="empty-canvas"
           >
-            <div class="empty-icon">
-              <Upload :size="18" />
+            <div class="empty-canvas-icon">
+              <Upload :size="18" :stroke-width="1.75" />
             </div>
-            <div class="empty-title">拖拽音频文件夹到这里</div>
-            <div class="empty-desc">支持 WAV / FLAC / MP3 / AIFF / M4A，自动保留相对路径。</div>
-            <button
-              type="button"
-              class="btn btn-subtle btn-sm"
-              style="margin-top: 4px"
-              @click="workspaceStore.openImportModal()"
-            >
-              选择项目文件夹
-            </button>
+            <div class="empty-canvas-title">拖拽音频文件夹到这里</div>
+            <div class="empty-canvas-desc">支持 WAV / FLAC / MP3 / AIFF / M4A，自动保留相对路径</div>
+            <div class="empty-canvas-action">
+              <button
+                type="button"
+                class="btn btn-subtle btn-sm"
+                @click="workspaceStore.openImportModal()"
+              >
+                选择文件夹
+              </button>
+            </div>
           </div>
 
-          <div v-else-if="!filteredPendingItems.length" class="empty-dropzone is-quiet">
-            <div class="empty-title">没有匹配的待处理素材</div>
-            <div class="empty-desc">尝试调整筛选关键词或清除底部状态过滤。</div>
+          <div v-else-if="!filteredPendingItems.length" class="empty-canvas">
+            <div class="empty-canvas-title">没有匹配的待处理素材</div>
+            <div class="empty-canvas-desc">尝试调整筛选关键词或清除底部状态过滤</div>
           </div>
 
           <div
@@ -1133,14 +1134,18 @@ onUnmounted(() => {
         </div>
 
         <div class="pool-list" id="processedList">
-          <div v-if="!workspaceStore.processedItems.length" class="empty-dropzone is-quiet">
-            <div class="empty-title">暂无命名结果</div>
-            <div class="empty-desc">在左侧勾选待处理素材后，点击上方「应用到结果」即可生成预览。</div>
+          <div v-if="!workspaceStore.processedItems.length" class="empty-canvas">
+            <div class="empty-canvas-icon">
+              <AudioLines :size="18" :stroke-width="1.75" />
+            </div>
+            <div class="empty-canvas-title">暂无命名结果</div>
+            <div class="empty-canvas-desc">勾选左侧待处理素材后，点击上方「应用到结果」生成预览</div>
+            <div class="empty-canvas-action" aria-hidden="true" />
           </div>
 
-          <div v-else-if="!workspaceStore.visibleProcessedItems.length" class="empty-dropzone is-quiet">
-            <div class="empty-title">当前筛选下没有结果</div>
-            <div class="empty-desc">点击上方「全部」即可查看全部已处理素材。</div>
+          <div v-else-if="!workspaceStore.visibleProcessedItems.length" class="empty-canvas">
+            <div class="empty-canvas-title">当前筛选下没有结果</div>
+            <div class="empty-canvas-desc">点击上方「全部」查看全部已处理素材</div>
           </div>
 
           <div
