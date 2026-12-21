@@ -1,5 +1,7 @@
 :root {
   /* Core dark studio surfaces — pure charcoal, zero purple/blue cast */
+  --bg-chrome: #101116;
+  --bg-nav-active: #1b1e28;
   --bg-canvas: #0c0d10;
   --bg-elevated: #121318;
   --bg-surface: #171920;
@@ -7,7 +9,7 @@
   --bg-active: #232734;
   --bg-popover: #181a22;
 
-  /* Soft translucent input surfaces (no harsh black holes!) */
+  /* Soft translucent input surfaces */
   --bg-input: rgb(255 255 255 / 4.8%);
   --bg-input-hover: rgb(255 255 255 / 7%);
   --bg-input-focus: rgb(255 255 255 / 8.5%);
@@ -32,7 +34,7 @@
   --cta-text: #0c0d10;
   --cta-hover: #fff;
 
-  /* Semantic tones (restrained studio palette) */
+  /* Semantic tones */
   --tone-success: #3ecf8e;
   --tone-success-soft: rgb(62 207 142 / 13%);
   --tone-success-border: rgb(62 207 142 / 32%);
@@ -43,7 +45,7 @@
   --tone-danger-soft: rgb(239 91 103 / 13%);
   --tone-danger-border: rgb(239 91 103 / 34%);
 
-  /* Legacy aliases kept for compatibility */
+  /* Legacy aliases */
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-elevated);
   --color-surface-muted: var(--bg-surface);
@@ -82,4 +84,50 @@
   --z-popover: 1000;
   --z-modal: 1050;
   --z-feedback: 2100;
+}
+
+/* Light theme — clean crisp workspace aesthetic */
+html[data-theme="light"] {
+  --bg-chrome: #f7f8fa;
+  --bg-nav-active: #e9ecf1;
+  --bg-canvas: #f8f9fb;
+  --bg-elevated: #ffffff;
+  --bg-surface: #f2f4f7;
+  --bg-hover: #eaedf2;
+  --bg-active: #e2e6ee;
+  --bg-popover: #ffffff;
+
+  --bg-input: #ffffff;
+  --bg-input-hover: #fafbfc;
+  --bg-input-focus: #ffffff;
+
+  --border-hairline: rgb(15 23 42 / 7%);
+  --border-subtle: rgb(15 23 42 / 12%);
+  --border-strong: rgb(15 23 42 / 22%);
+
+  --text-primary: #141821;
+  --text-secondary: #4c566a;
+  --text-muted: #7b8498;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgb(37 99 235 / 10%);
+  --accent-border: rgb(37 99 235 / 32%);
+  --accent-glow: rgb(37 99 235 / 18%);
+  --cta-bg: #141821;
+  --cta-text: #ffffff;
+  --cta-hover: #242a38;
+
+  --tone-success: #16a34a;
+  --tone-success-soft: rgb(22 163 74 / 10%);
+  --tone-success-border: rgb(22 163 74 / 28%);
+  --tone-warning: #c27803;
+  --tone-warning-soft: rgb(217 119 6 / 10%);
+  --tone-warning-border: rgb(217 119 6 / 30%);
+  --tone-danger: #dc2626;
+  --tone-danger-soft: rgb(220 38 38 / 10%);
+  --tone-danger-border: rgb(220 38 38 / 28%);
+
+  --shadow-popover: 0 12px 32px rgb(15 23 42 / 14%), 0 0 0 1px rgb(15 23 42 / 8%);
+  --shadow-drawer: -16px 0 40px rgb(15 23 42 / 14%);
 }

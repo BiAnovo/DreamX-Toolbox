@@ -480,7 +480,7 @@ onMounted(() => {
   top: 0;
   height: 36px;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgb(12 13 16 / 94%);
+  background: var(--bg-canvas);
   color: var(--text-muted);
   font-size: 11px;
 }

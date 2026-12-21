@@ -8,8 +8,7 @@ import { checkRuntimeHealth } from "@/modules/audio/services/localRuntime";
 import CameraView from "@/modules/camera/CameraView.vue";
 import DeliverView from "@/modules/deliver/DeliverView.vue";
 import SettingsView from "@/modules/settings/SettingsView.vue";
-import type { ToolboxRouteId } from "@/shell/CommandPalette.vue";
-import ToolboxShell from "@/shell/ToolboxShell.vue";
+import ToolboxShell, { type ToolboxRouteId } from "@/shell/ToolboxShell.vue";
 
 const activeRoute = ref<ToolboxRouteId>("deliver");
 const audioEngineOnline = ref(false);

@@ -125,8 +125,8 @@ async function refreshAll(): Promise<void> {
         </div>
         <div class="shortcut-list">
           <div class="shortcut-row">
-            <span>打开全局快捷操作面板（秒切模块 / 折叠边栏）</span>
-            <kbd class="mono">Ctrl + K</kbd>
+            <span>日夜双主题一键切换（暗黑工作室 / 极简浅色）</span>
+            <kbd class="mono">顶栏右上角日夜图标</kbd>
           </div>
           <div class="shortcut-row">
             <span>多版本交付矩阵横向 / 跨行批量勾选</span>

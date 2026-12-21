@@ -10,7 +10,10 @@ import {
   zhCN,
 } from "naive-ui";
 
-import { naiveThemeOverrides } from "./styles/naive-theme";
+import { useTheme } from "@/shell/useTheme";
+import { naiveLightThemeOverrides, naiveThemeOverrides } from "./styles/naive-theme";
+
+const { isDark } = useTheme();
 </script>
 
 <template>
@@ -18,8 +21,8 @@ import { naiveThemeOverrides } from "./styles/naive-theme";
     abstract
     :locale="zhCN"
     :date-locale="dateZhCN"
-    :theme="darkTheme"
-    :theme-overrides="naiveThemeOverrides"
+    :theme="isDark ? darkTheme : null"
+    :theme-overrides="isDark ? naiveThemeOverrides : naiveLightThemeOverrides"
     :inline-theme-disabled="true"
   >
     <NLoadingBarProvider>

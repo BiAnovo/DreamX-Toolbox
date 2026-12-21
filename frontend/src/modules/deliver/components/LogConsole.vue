@@ -231,7 +231,7 @@ async function exportLogs(): Promise<void> {
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  background: #0a0b0e;
+  background: var(--bg-canvas);
 }
 
 .console-head {

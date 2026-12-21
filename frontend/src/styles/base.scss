@@ -315,3 +315,28 @@ label[for] {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Circular ripple theme reveal via View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html[data-theme="light"] {
+  ::-webkit-scrollbar-thumb {
+    background: rgb(15 23 42 / 14%);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(15 23 42 / 26%);
+  }
+}

@@ -3649,3 +3649,28 @@ body.is-console-drawer-resizing {
   .workspace { min-width: 0; }
 }
 }
+
+html[data-theme="light"] .audio-module-scope {
+  --bg:          #f8f9fb;
+  --surface:     #ffffff;
+  --surface-2:   #f2f4f7;
+  --surface-3:   #e9ecf1;
+  --border:      rgba(15, 23, 42, 0.10);
+  --border-2:    rgba(15, 23, 42, 0.20);
+  --text-1:      #141821;
+  --text-2:      #4c566a;
+  --text-3:      #7b8498;
+  --blue:        #2563eb;
+  --blue-bg:     rgba(37, 99, 235, 0.10);
+  --blue-bdr:    rgba(37, 99, 235, 0.30);
+  --green:       #16a34a;
+  --green-bg:    rgba(22, 163, 74, 0.10);
+  --green-bdr:   rgba(22, 163, 74, 0.28);
+  --red:         #dc2626;
+  --red-bg:      rgba(220, 38, 38, 0.10);
+  --red-bdr:     rgba(220, 38, 38, 0.28);
+  --amber:       #c27803;
+  --amber-bg:    rgba(217, 119, 6, 0.10);
+  --amber-bdr:   rgba(217, 119, 6, 0.28);
+  --shadow:      0 8px 24px rgba(15, 23, 42, 0.08);
+}

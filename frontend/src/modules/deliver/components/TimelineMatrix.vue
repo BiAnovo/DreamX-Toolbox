@@ -1521,8 +1521,7 @@ function openBulkTrackFromSelection(): void {
   top: 0;
   height: 36px;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgb(12 13 16 / 92%);
-  backdrop-filter: blur(8px);
+  background: var(--bg-canvas);
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 500;
@@ -1884,13 +1883,13 @@ function openBulkTrackFromSelection(): void {
 .ver-pad.is-on {
   border-color: var(--accent-border);
   background: var(--accent-soft);
-  box-shadow: 0 0 12px rgb(94 158 255 / 14%);
-  color: #b4d4ff;
+  box-shadow: 0 0 10px var(--accent-glow);
+  color: var(--accent);
 }
 
 .ver-pad.is-on:hover:not(:disabled) {
   background: rgb(94 158 255 / 22%);
-  color: #fff;
+  color: var(--accent-hover);
 }
 
 .ver-pad:disabled {
@@ -2067,10 +2066,10 @@ function openBulkTrackFromSelection(): void {
   align-items: center;
   gap: 6px;
   padding: 6px 10px 6px 14px;
-  border: 1px solid rgb(255 255 255 / 14%);
+  border: 1px solid var(--border-subtle);
   border-radius: 99px;
-  background: #1b1e28;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 65%);
+  background: var(--bg-popover);
+  box-shadow: var(--shadow-popover);
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 14px);

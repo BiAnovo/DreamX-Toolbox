@@ -3,16 +3,19 @@ import {
   AudioLines,
   Camera,
   Layers,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   Settings2,
+  Sun,
 } from "@lucide/vue";
 import { NTooltip } from "naive-ui";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 
-import CommandPalette, { type PaletteCommand, type ToolboxRouteId } from "@/shell/CommandPalette.vue";
+import { useTheme } from "@/shell/useTheme";
 import { useWorkspaceStore } from "@/stores/workspace";
+
+export type ToolboxRouteId = "deliver" | "audio" | "camera" | "settings";
 
 const props = defineProps<{
   activeRoute: ToolboxRouteId;
@@ -24,8 +27,8 @@ const emit = defineEmits<{
 }>();
 
 const workspace = useWorkspaceStore();
+const { isDark, toggleTheme } = useTheme();
 const sidebarCollapsed = ref(false);
-const paletteOpen = ref(false);
 const isElectronTitlebarOverlay = computed(() =>
   typeof window !== "undefined" && Boolean((window as unknown as { __dreamxFrameless?: boolean }).__dreamxFrameless),
 );
@@ -50,59 +53,6 @@ const routeTitles: Record<ToolboxRouteId, string> = {
 
 const currentTitle = computed(() => routeTitles[props.activeRoute]);
 const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initialization?.connected));
-
-const commands = computed<PaletteCommand[]>(() => [
-  {
-    id: "nav-deliver",
-    label: "前往多版本交付",
-    hint: "DaVinci Resolve 多时间线矩阵导出",
-    group: "工作区",
-    icon: "deliver",
-    run: () => emit("update:activeRoute", "deliver"),
-  },
-  {
-    id: "nav-audio",
-    label: "前往音频批量命名",
-    hint: "批量导入、试听、分类与命名导出",
-    group: "工作区",
-    icon: "audio",
-    run: () => emit("update:activeRoute", "audio"),
-  },
-  {
-    id: "nav-camera",
-    label: "前往摄像机编号",
-    hint: "DreamX SetCamera 媒体池机位识别写入",
-    group: "工作区",
-    icon: "camera",
-    run: () => emit("update:activeRoute", "camera"),
-  },
-  {
-    id: "nav-settings",
-    label: "打开环境与设置",
-    hint: "查看 Resolve 桥接、音频引擎状态与服务端口",
-    group: "系统",
-    icon: "settings",
-    run: () => emit("update:activeRoute", "settings"),
-  },
-  {
-    id: "toggle-sidebar",
-    label: sidebarCollapsed.value ? "展开左侧边栏" : "折叠左侧边栏",
-    hint: "切换 212px 完整导航 / 58px 极窄图标条",
-    group: "视图",
-    icon: "sidebar",
-    run: () => { sidebarCollapsed.value = !sidebarCollapsed.value; },
-  },
-]);
-
-function handleGlobalKeydown(event: KeyboardEvent): void {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-    event.preventDefault();
-    paletteOpen.value = !paletteOpen.value;
-  }
-}
-
-onMounted(() => window.addEventListener("keydown", handleGlobalKeydown));
-onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown));
 </script>
 
 <template>
@@ -116,17 +66,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
       </div>
 
       <div class="titlebar-right">
-        <button
-          type="button"
-          class="quick-cmd-trigger"
-          title="打开快捷操作面板 (Ctrl+K)"
-          @click="paletteOpen = true"
-        >
-          <Search :size="12" aria-hidden="true" />
-          <span>快捷操作</span>
-          <kbd class="mono">Ctrl K</kbd>
-        </button>
-
         <button
           type="button"
           class="engine-pill"
@@ -147,13 +86,29 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
           <span class="engine-dot is-online" />
           <span>音频引擎</span>
         </button>
+
+        <span class="titlebar-divider" aria-hidden="true" />
+
+        <NTooltip placement="bottom">
+          <template #trigger>
+            <button
+              type="button"
+              class="theme-toggle-btn"
+              :aria-label="isDark ? '切换为浅色主题' : '切换为暗黑主题'"
+              @click="toggleTheme($event)"
+            >
+              <Sun v-if="isDark" :size="15" />
+              <Moon v-else :size="15" />
+            </button>
+          </template>
+          {{ isDark ? "切换为日间浅色主题" : "切换为夜间暗黑主题" }}
+        </NTooltip>
       </div>
     </header>
 
     <!-- Main Body: Collapsible Sidebar + Active Module Viewport -->
     <div class="toolbox-body">
       <aside class="toolbox-sidebar" :class="{ 'is-collapsed': sidebarCollapsed }" aria-label="主导航">
-        <!-- Brand Header -->
         <div class="sidebar-brand">
           <div class="dx-logo" aria-hidden="true">
             DX
@@ -164,7 +119,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
           </div>
         </div>
 
-        <!-- Workspace Group Header + Collapse Toggle -->
         <div class="sidebar-section-head">
           <span v-if="!sidebarCollapsed">工作区</span>
           <NTooltip placement="right">
@@ -183,7 +137,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
           </NTooltip>
         </div>
 
-        <!-- Module Nav List -->
         <nav class="sidebar-nav">
           <NTooltip
             v-for="item in navItems"
@@ -210,7 +163,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
           </NTooltip>
         </nav>
 
-        <!-- Sidebar Footer -->
         <div class="sidebar-footer">
           <NTooltip placement="right" :disabled="!sidebarCollapsed">
             <template #trigger>
@@ -236,13 +188,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
         </div>
       </aside>
 
-      <!-- Active Module Viewport -->
       <div class="toolbox-viewport">
         <slot />
       </div>
     </div>
-
-    <CommandPalette v-model:show="paletteOpen" :commands="commands" />
   </div>
 </template>
 
@@ -258,7 +207,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
   color: var(--text-primary);
 }
 
-/* Integrated Titlebar */
 .toolbox-titlebar {
   display: flex;
   height: 42px;
@@ -267,7 +215,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
   justify-content: space-between;
   padding: 0 16px;
   border-bottom: 1px solid var(--border-hairline);
-  background: #101116;
+  background: var(--bg-chrome);
   -webkit-app-region: drag;
   user-select: none;
 }
@@ -301,33 +249,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
   font-weight: 600;
 }
 
-.quick-cmd-trigger {
-  display: inline-flex;
-  height: 26px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 9px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 6px;
-  background: rgb(255 255 255 / 3%);
-  color: var(--text-muted);
-  font-size: 11.5px;
-  transition: all 130ms ease;
-}
-
-.quick-cmd-trigger:hover {
-  border-color: var(--border-subtle);
-  background: rgb(255 255 255 / 6%);
-  color: var(--text-secondary);
-}
-
-.quick-cmd-trigger kbd {
-  padding: 0 5px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 4px;
-  background: rgb(255 255 255 / 4%);
-  color: var(--text-muted);
-  font-size: 10px;
+.titlebar-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--border-subtle);
 }
 
 .engine-pill {
@@ -341,11 +267,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
   background: transparent;
   color: var(--text-secondary);
   font-size: 11.5px;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .engine-pill:hover {
-  background: rgb(255 255 255 / 4.5%);
+  background: var(--bg-hover);
   color: var(--text-primary);
 }
 
@@ -358,10 +284,29 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
 
 .engine-dot.is-online {
   background: var(--tone-success);
-  box-shadow: 0 0 8px rgb(62 207 142 / 55%);
+  box-shadow: 0 0 8px rgb(62 207 142 / 48%);
 }
 
-/* Body Layout */
+.theme-toggle-btn {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--border-hairline);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
 .toolbox-body {
   display: flex;
   min-height: 0;
@@ -369,14 +314,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
   overflow: hidden;
 }
 
-/* Collapsible Left Sidebar (Inspired by clean workspace shells) */
 .toolbox-sidebar {
   display: flex;
   width: 212px;
   flex: 0 0 212px;
   flex-direction: column;
   border-right: 1px solid var(--border-hairline);
-  background: #101116;
+  background: var(--bg-chrome);
   transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), flex-basis 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -403,10 +347,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
   height: 30px;
   flex: 0 0 30px;
   place-items: center;
-  border: 1px solid rgb(255 255 255 / 14%);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: linear-gradient(145deg, #232735 0%, #14161e 100%);
-  color: var(--text-primary);
+  background: var(--cta-bg);
+  color: var(--cta-text);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
@@ -463,7 +407,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
 }
 
 .sidebar-collapse-btn:hover {
-  background: rgb(255 255 255 / 6%);
+  background: var(--bg-hover);
   color: var(--text-primary);
 }
 
@@ -499,13 +443,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
 }
 
 .nav-item:hover {
-  background: rgb(255 255 255 / 4.5%);
+  background: var(--bg-hover);
   color: var(--text-primary);
 }
 
 .nav-item.is-active {
   border-color: var(--border-hairline);
-  background: #1b1e28;
+  background: var(--bg-nav-active);
   color: var(--text-primary);
 }
 
@@ -544,7 +488,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleGlobalKeydown)
   font-size: 11px;
 }
 
-/* Main Module Viewport */
 .toolbox-viewport {
   display: flex;
   min-width: 0;
