@@ -829,116 +829,127 @@ async function save(): Promise<void> {
                 'is-error': Boolean(fieldErrors.directories[entry.id]),
               }"
             >
-              <div class="spec-card__top">
-                <span class="spec-chip__code mono">S{{ index + 1 }}</span>
-                <input
-                  type="text"
-                  class="studio-input"
-                  :class="{ 'is-error': Boolean(fieldErrors.directories[entry.id]) }"
-                  :value="entry.folder_name ?? entry.name"
-                  placeholder="输出子文件夹名"
-                  @input="updateFolderName(index, ($event.target as HTMLInputElement).value)"
-                >
-                <button
-                  v-if="entry.directory"
-                  type="button"
-                  class="studio-btn studio-btn--ghost studio-btn--icon"
-                  title="打开此规格输出目录"
-                  @click="openDirectory(entry.directory, entry.folder_name || entry.name)"
-                >
-                  <ExternalLink :size="13" />
-                </button>
+              <div class="spec-card__head">
+                <div class="spec-card__head-left">
+                  <span class="spec-chip__code mono">S{{ index + 1 }}</span>
+                  <input
+                    type="text"
+                    class="spec-title-input"
+                    :class="{ 'is-error': Boolean(fieldErrors.directories[entry.id]) }"
+                    :value="entry.folder_name ?? entry.name"
+                    placeholder="输出子文件夹名"
+                    aria-label="输出子文件夹名"
+                    @input="updateFolderName(index, ($event.target as HTMLInputElement).value)"
+                  >
+                </div>
                 <button
                   type="button"
                   class="studio-btn studio-btn--ghost studio-btn--icon is-danger-text"
                   :disabled="form.entries.length <= 1 || formBusy"
                   title="删除该规格"
+                  aria-label="删除该规格"
                   @click="removeEntry(index)"
                 >
                   <Trash2 :size="13" />
                 </button>
               </div>
 
-              <div class="spec-card__grid">
-                <div class="spec-card__field">
-                  <span class="field-label">交付类型</span>
-                  <NSelect
-                    size="small"
-                    :value="deliveryType(entry)"
-                    :options="deliveryTypeOptions"
-                    :disabled="formBusy"
-                    @update:value="(val) => updateEntryType(index, val as DeliveryType)"
-                  />
+              <div class="spec-card__body">
+                <div class="spec-card__grid">
+                  <div class="spec-card__field">
+                    <span class="field-label">交付类型</span>
+                    <div class="seg-control" role="group" aria-label="交付类型">
+                      <button
+                        v-for="opt in deliveryTypeOptions"
+                        :key="opt.value"
+                        type="button"
+                        class="seg-control__btn"
+                        :class="{ 'is-active': deliveryType(entry) === opt.value }"
+                        :disabled="formBusy"
+                        @click="updateEntryType(index, opt.value)"
+                      >
+                        {{ opt.label }}
+                      </button>
+                    </div>
+                  </div>
+                  <div class="spec-card__field">
+                    <span class="field-label">Resolve 渲染预设</span>
+                    <NSelect
+                      v-if="deliveryType(entry) !== 'srt'"
+                      size="small"
+                      :value="entry.render_preset ?? null"
+                      :options="renderPresetOptions"
+                      :disabled="formBusy"
+                      placeholder="选择渲染预设"
+                      @update:value="(val) => updateEntryPreset(index, String(val))"
+                    />
+                    <div v-else class="spec-preset-static">
+                      复用纯净版 SRT
+                    </div>
+                  </div>
                 </div>
-                <div class="spec-card__field">
-                  <span class="field-label">Resolve 渲染预设</span>
-                  <NSelect
-                    v-if="deliveryType(entry) !== 'srt'"
-                    size="small"
-                    :value="entry.render_preset ?? null"
-                    :options="renderPresetOptions"
-                    :disabled="formBusy"
-                    placeholder="选择渲染预设"
-                    @update:value="(val) => updateEntryPreset(index, String(val))"
-                  />
-                  <input
-                    v-else
-                    type="text"
-                    class="studio-input"
-                    value="复用纯净版 SRT"
-                    disabled
-                  >
+
+                <div class="spec-card__rules">
+                  <span class="field-label">音轨规则</span>
+                  <div class="seg-control seg-control--rules" :class="{ 'is-disabled': audioRulesDisabled(entry) }">
+                    <button
+                      type="button"
+                      class="seg-control__btn"
+                      :class="{ 'is-on': entry.include_dia }"
+                      :disabled="audioRulesDisabled(entry) || formBusy"
+                      @click="toggleEntryRule(index, 'include_dia')"
+                    >
+                      配音 DIA
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-control__btn"
+                      :class="{ 'is-on': entry.include_bgm }"
+                      :disabled="audioRulesDisabled(entry) || formBusy"
+                      @click="toggleEntryRule(index, 'include_bgm')"
+                    >
+                      音乐 BGM
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-control__btn"
+                      :class="{ 'is-on': entry.include_ots }"
+                      :disabled="audioRulesDisabled(entry) || formBusy"
+                      @click="toggleEntryRule(index, 'include_ots')"
+                    >
+                      音效 OTS
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-control__btn"
+                      :class="{ 'is-on': entry.include_raw }"
+                      :disabled="audioRulesDisabled(entry) || formBusy"
+                      @click="toggleEntryRule(index, 'include_raw')"
+                    >
+                      原始 RAW
+                    </button>
+                  </div>
                 </div>
+
+                <p v-if="fieldErrors.directories[entry.id]" class="field-error">
+                  {{ fieldErrors.directories[entry.id] }}
+                </p>
               </div>
 
-              <div class="spec-card__rules">
-                <span class="field-label">音轨规则</span>
-                <div class="rule-chips">
-                  <button
-                    type="button"
-                    class="rule-chip"
-                    :class="{ 'is-on': entry.include_dia }"
-                    :disabled="audioRulesDisabled(entry) || formBusy"
-                    @click="toggleEntryRule(index, 'include_dia')"
-                  >
-                    配音 DIA
-                  </button>
-                  <button
-                    type="button"
-                    class="rule-chip"
-                    :class="{ 'is-on': entry.include_bgm }"
-                    :disabled="audioRulesDisabled(entry) || formBusy"
-                    @click="toggleEntryRule(index, 'include_bgm')"
-                  >
-                    音乐 BGM
-                  </button>
-                  <button
-                    type="button"
-                    class="rule-chip"
-                    :class="{ 'is-on': entry.include_ots }"
-                    :disabled="audioRulesDisabled(entry) || formBusy"
-                    @click="toggleEntryRule(index, 'include_ots')"
-                  >
-                    音效 OTS
-                  </button>
-                  <button
-                    type="button"
-                    class="rule-chip"
-                    :class="{ 'is-on': entry.include_raw }"
-                    :disabled="audioRulesDisabled(entry) || formBusy"
-                    @click="toggleEntryRule(index, 'include_raw')"
-                  >
-                    原始 RAW
-                  </button>
-                </div>
+              <div v-if="entry.directory" class="spec-card__foot">
+                <span class="spec-card__path mono" :title="entry.directory">
+                  {{ entry.directory }}
+                </span>
+                <button
+                  type="button"
+                  class="spec-open-btn"
+                  title="打开此规格输出目录"
+                  @click="openDirectory(entry.directory, entry.folder_name || entry.name)"
+                >
+                  <ExternalLink :size="11" />
+                  <span>打开</span>
+                </button>
               </div>
-
-              <div v-if="entry.directory" class="spec-card__path mono" :title="entry.directory">
-                {{ entry.directory }}
-              </div>
-              <p v-if="fieldErrors.directories[entry.id]" class="field-error">
-                {{ fieldErrors.directories[entry.id] }}
-              </p>
             </div>
           </div>
         </div>
@@ -1307,9 +1318,8 @@ async function save(): Promise<void> {
 .spec-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   transition: border-color 140ms ease;
@@ -1324,15 +1334,66 @@ async function save(): Promise<void> {
   border-color: var(--tone-danger-border);
 }
 
-.spec-card__top {
+.spec-card__head {
   display: flex;
+  height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.spec-card__head-left {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
   align-items: center;
   gap: 8px;
 }
 
+/* Borderless inline-editable title — matches Audio module inline inputs */
+.spec-title-input {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  margin-left: -4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.spec-title-input:hover {
+  background: var(--bg-input);
+  border-color: var(--border-hairline);
+}
+
+.spec-title-input:focus {
+  background: var(--bg-input-focus);
+  border-color: var(--accent-border);
+}
+
+.spec-title-input.is-error {
+  border-color: var(--tone-danger-border);
+  background: var(--tone-danger-soft);
+}
+
+.spec-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 12px 11px;
+}
+
 .spec-card__grid {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
+  grid-template-columns: 156px minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -1342,55 +1403,115 @@ async function save(): Promise<void> {
   gap: 5px;
 }
 
-.spec-card__rules {
+.spec-preset-static {
   display: flex;
+  height: 28px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.rule-chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.rule-chip {
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 5px;
-  background: rgb(255 255 255 / 2.5%);
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--bg-canvas);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
+}
+
+/* Recessed Segmented Controls — Exact Parity with Audio Inspector */
+.seg-control {
+  display: inline-flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: var(--bg-canvas);
+}
+
+.seg-control.is-disabled {
+  opacity: 0.52;
+}
+
+.seg-control__btn {
+  display: inline-flex;
+  height: 22px;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
   font-weight: 500;
-  transition: all 120ms ease;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
 }
 
-.rule-chip:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  color: var(--text-secondary);
+.seg-control__btn:hover:not(:disabled) {
+  color: var(--text-primary);
 }
 
-.rule-chip.is-on {
-  border-color: var(--accent-border);
+.seg-control__btn.is-active {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.seg-control__btn.is-on {
   background: var(--accent-soft);
-  color: #b4d4ff;
+  color: var(--accent);
+  font-weight: 600;
 }
 
-.rule-chip:disabled {
-  opacity: 0.4;
+.seg-control__btn:disabled {
   cursor: not-allowed;
 }
 
+.spec-card__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.spec-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+}
+
 .spec-card__path {
+  min-width: 0;
   overflow: hidden;
   color: var(--text-muted);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.spec-open-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.spec-open-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .spec-drawer__foot {
