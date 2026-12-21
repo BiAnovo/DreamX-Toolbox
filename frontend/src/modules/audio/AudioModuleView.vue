@@ -16,7 +16,7 @@ defineProps<{
       <span>音频本地引擎（127.0.0.1:4317）尚未连接，部分文件扫描与转码功能暂不可用。</span>
     </div>
     <div class="audio-module-scope">
-      <WorkspaceHomeView />
+      <WorkspaceHomeView :engine-online="engineOnline" />
     </div>
   </div>
 </template>
@@ -39,7 +39,7 @@ defineProps<{
   padding: 7px 20px;
   border-bottom: 1px solid var(--tone-warning-border);
   background: var(--tone-warning-soft);
-  color: #f3c974;
+  color: var(--tone-warning);
   font-size: 12px;
 }
 </style>

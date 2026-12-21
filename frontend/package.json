@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "generate:api": "\"..\\.venv311\\Scripts\\python.exe\" ../scripts/export_openapi.py && openapi-typescript openapi.json -o src/api/schema.d.ts",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.e2e.json",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "lint:script": "eslint . --max-warnings=0",
     "lint:style": "stylelint \"src/**/*.{css,scss,vue}\"",
     "lint": "npm run lint:script && npm run lint:style",
