@@ -3,6 +3,7 @@ import {
   Copy,
   ExternalLink,
   FolderOpen,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -10,7 +11,7 @@ import {
   X,
 } from "@lucide/vue";
 import { NSelect, NTooltip } from "naive-ui";
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 
 import { api } from "@/api/client";
 import type { DeliveryEntry, DeliveryProfile, VersionContract } from "@/api/types";
@@ -34,6 +35,10 @@ const submissionError = ref<string | null>(null);
 const confirmingClose = ref(false);
 const rootDirectory = ref("");
 const expandingRoot = ref(false);
+const profileMenuOpen = ref(false);
+const profileMenuBtnRef = ref<HTMLButtonElement | null>(null);
+const profileMenuRef = ref<HTMLElement | null>(null);
+const profileMenuStyle = ref<Record<string, string>>({});
 
 const form = reactive({
   name: "",
@@ -541,6 +546,55 @@ async function saveAsNewProfile(): Promise<void> {
   await save();
 }
 
+function toggleProfileMenu(event: Event): void {
+  event.stopPropagation();
+  profileMenuOpen.value = !profileMenuOpen.value;
+  if (profileMenuOpen.value && profileMenuBtnRef.value) {
+    const rect = profileMenuBtnRef.value.getBoundingClientRect();
+    const menuWidth = 158;
+    const left = Math.min(window.innerWidth - menuWidth - 12, Math.max(12, rect.left));
+    profileMenuStyle.value = {
+      left: `${Math.round(left)}px`,
+      top: `${Math.round(rect.bottom + 6)}px`,
+      minWidth: `${menuWidth}px`,
+    };
+  }
+}
+
+function closeProfileMenu(): void {
+  profileMenuOpen.value = false;
+}
+
+function handleProfileMenuOutside(event: PointerEvent): void {
+  if (!profileMenuOpen.value) return;
+  const target = event.target as Node | null;
+  if (target && (profileMenuBtnRef.value?.contains(target) || profileMenuRef.value?.contains(target))) return;
+  closeProfileMenu();
+}
+
+async function duplicateActiveProfileFromMenu(): Promise<void> {
+  closeProfileMenu();
+  if (!profiles.selected || formBusy.value) return;
+  openDrawer();
+  await nextTick();
+  await saveAsNewProfile();
+}
+
+function createNewProfileFromMenu(): void {
+  closeProfileMenu();
+  openDrawer();
+  editingId.value = null;
+  form.name = nextCopyName("自定义交付方案");
+}
+
+onMounted(() => {
+  document.addEventListener("pointerdown", handleProfileMenuOutside);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", handleProfileMenuOutside);
+});
+
 async function deleteActiveProfile(): Promise<void> {
   const target = profiles.selected;
   if (!target || target.built_in || formBusy.value) return;
@@ -617,7 +671,7 @@ async function save(): Promise<void> {
   <section class="spec-ribbon" aria-label="交付方案">
     <div class="spec-ribbon__row1">
       <div class="spec-ribbon__left">
-        <span class="ribbon-label">交付方案</span>
+        <span class="ribbon-label">方案</span>
 
         <div class="profile-select-wrap">
           <NSelect
@@ -630,6 +684,21 @@ async function save(): Promise<void> {
             @update:value="selectProfile"
           />
         </div>
+
+        <button
+          ref="profileMenuBtnRef"
+          type="button"
+          class="studio-btn studio-btn--ghost profile-more-btn"
+          :class="{ 'is-open': profileMenuOpen }"
+          :disabled="interactionLocked"
+          title="更多方案操作"
+          aria-label="更多方案操作"
+          @click="toggleProfileMenu($event)"
+        >
+          <MoreHorizontal :size="14" />
+        </button>
+
+        <span class="ribbon-sep" aria-hidden="true" />
 
         <div class="root-picker-group">
           <button
@@ -706,6 +775,58 @@ async function save(): Promise<void> {
         <span>添加规格</span>
       </button>
     </div>
+
+    <!-- Floating Profile Actions Menu (Aligned with Audio ··· Menu) -->
+    <Teleport to="body">
+      <div
+        v-if="profileMenuOpen"
+        ref="profileMenuRef"
+        class="deliver-float-menu"
+        :style="profileMenuStyle"
+      >
+        <button
+          type="button"
+          class="deliver-menu-opt"
+          :disabled="interactionLocked"
+          @click="closeProfileMenu(); openDrawer()"
+        >
+          编辑规格与目录
+        </button>
+        <button
+          type="button"
+          class="deliver-menu-opt"
+          :disabled="formBusy"
+          @click="createNewProfileFromMenu()"
+        >
+          新增方案
+        </button>
+        <button
+          type="button"
+          class="deliver-menu-opt"
+          :disabled="formBusy || !profiles.selected"
+          @click="duplicateActiveProfileFromMenu()"
+        >
+          另存为新方案
+        </button>
+        <button
+          type="button"
+          class="deliver-menu-opt"
+          :disabled="formBusy || workspace.renderPresetsRefreshing"
+          @click="closeProfileMenu(); refreshRenderPresets()"
+        >
+          刷新 Resolve 预设
+        </button>
+        <div class="deliver-menu-sep" />
+        <button
+          type="button"
+          class="deliver-menu-opt is-danger"
+          :disabled="formBusy || !profiles.selected || profiles.selected.built_in"
+          @click="closeProfileMenu(); deleteActiveProfile()"
+        >
+          删除方案
+        </button>
+      </div>
+    </Teleport>
 
     <!-- Right Slide-over Drawer for full spec & profile editing -->
     <Teleport to="body">
@@ -1026,6 +1147,78 @@ async function save(): Promise<void> {
 
 .profile-select-wrap {
   width: 224px;
+}
+
+.profile-more-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: 0 0 28px;
+}
+
+.profile-more-btn.is-open {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.ribbon-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border-subtle);
+  margin: 0 2px;
+}
+
+:global(.deliver-float-menu) {
+  position: fixed;
+  z-index: 1060;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--bg-popover);
+  box-shadow: var(--shadow-popover);
+  font-family: var(--font-ui);
+}
+
+:global(.deliver-menu-opt) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-family: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:global(.deliver-menu-opt:hover:not(:disabled)) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+:global(.deliver-menu-opt:disabled) {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+:global(.deliver-menu-opt.is-danger) {
+  color: var(--tone-danger);
+}
+
+:global(.deliver-menu-opt.is-danger:hover:not(:disabled)) {
+  background: var(--tone-danger-soft);
+}
+
+:global(.deliver-menu-sep) {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--border-hairline);
 }
 
 .root-picker-group {

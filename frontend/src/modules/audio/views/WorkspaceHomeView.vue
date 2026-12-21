@@ -170,9 +170,8 @@ const addSegMenuOpen = ref(false)
 const addSegButtonRef = ref<HTMLButtonElement | null>(null)
 const addSegMenuRef = ref<HTMLElement | null>(null)
 const addSegMenuStyle = ref<Record<string, string>>({})
-const editingPresetName = ref(false)
+const renamePresetModalOpen = ref(false)
 const presetRenameDraft = ref('')
-const presetRenameInputRef = ref<HTMLInputElement | null>(null)
 const droppedEntries = ref<DroppedFileSystemEntry[]>([])
 const dropImportModalOpen = ref(false)
 
@@ -431,26 +430,24 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 /* --------------------------------------------------------------------------
-   Preset Inline Rename & Segment Field Handlers
+   Preset Rename Modal & Segment Field Handlers
    -------------------------------------------------------------------------- */
-function beginPresetRename() {
+function openPresetRenameModal() {
   if (!workspaceStore.activePreset) return
-  editingPresetName.value = true
+  workspaceStore.closePresetMenu()
   presetRenameDraft.value = workspaceStore.activePreset.name
-  void nextTick(() => {
-    presetRenameInputRef.value?.focus()
-    presetRenameInputRef.value?.select()
-  })
+  renamePresetModalOpen.value = true
 }
 
 function commitPresetRename() {
-  if (!editingPresetName.value) return
-  workspaceStore.renameActivePreset(presetRenameDraft.value)
-  editingPresetName.value = false
+  const next = presetRenameDraft.value.trim()
+  if (!next) return
+  workspaceStore.renameActivePreset(next)
+  renamePresetModalOpen.value = false
 }
 
 function cancelPresetRename() {
-  editingPresetName.value = false
+  renamePresetModalOpen.value = false
   presetRenameDraft.value = workspaceStore.activePreset?.name || ''
 }
 
@@ -759,27 +756,13 @@ onUnmounted(() => {
         <div class="ribbon-group">
           <span class="ribbon-label">预设</span>
 
-          <input
-            v-if="editingPresetName"
-            ref="presetRenameInputRef"
-            class="studio-input preset-rename-input"
-            type="text"
-            aria-label="编辑预设名称"
-            :value="presetRenameDraft"
-            @input="presetRenameDraft = ($event.target as HTMLInputElement).value"
-            @blur="commitPresetRename()"
-            @keydown.enter.prevent="commitPresetRename()"
-            @keydown.esc.prevent="cancelPresetRename()"
-          >
           <ThemedSelect
-            v-else
             trigger-id="presetSelect"
             class="preset-select"
             menu-class="preset-select-menu"
             ariaLabel="命名预设列表"
             :model-value="workspaceStore.activePresetId ?? null"
             :options="presetOptions"
-            @dblclick.stop="beginPresetRename()"
             @update:model-value="workspaceStore.handlePresetSelectionChange(Number($event))"
           />
 
@@ -1479,6 +1462,14 @@ onUnmounted(() => {
         >
           覆盖当前预设
         </button>
+        <button
+          type="button"
+          class="float-menu-opt"
+          :disabled="!workspaceStore.activePreset"
+          @click="openPresetRenameModal()"
+        >
+          重命名预设
+        </button>
         <button type="button" class="float-menu-opt" @click="workspaceStore.createNewRulePreset()">新增规则</button>
         <button type="button" class="float-menu-opt" @click="workspaceStore.openSavePresetAsModal()">另存为新预设</button>
         <button
@@ -1715,6 +1706,50 @@ onUnmounted(() => {
           <div class="modal-foot">
             <button type="button" class="btn btn-ghost" @click="cancelDroppedFolderImport()">取消</button>
             <button type="button" class="btn btn-cta" @click="confirmDroppedFolderImport()">开始导入</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Rename Preset Modal (Clean Dialog, Replaces Awkward Double-Click Input) -->
+    <Teleport to="body">
+      <div
+        v-if="renamePresetModalOpen"
+        class="audio-modal-backdrop"
+        @click.self="cancelPresetRename()"
+      >
+        <div class="audio-modal-dialog" role="dialog" aria-modal="true" aria-label="重命名预设">
+          <div class="modal-head">
+            <h3>重命名预设</h3>
+            <button type="button" class="btn btn-ghost btn-sm btn-icon" @click="cancelPresetRename()">
+              <X :size="14" />
+            </button>
+          </div>
+          <div class="modal-body">
+            <div class="insp-field">
+              <span class="insp-label">预设名称</span>
+              <input
+                v-model="presetRenameDraft"
+                class="studio-input"
+                type="text"
+                maxlength="32"
+                placeholder="输入预设名称"
+                autofocus
+                @keydown.enter.prevent="commitPresetRename()"
+                @keydown.esc.prevent="cancelPresetRename()"
+              >
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" @click="cancelPresetRename()">取消</button>
+            <button
+              type="button"
+              class="btn btn-cta"
+              :disabled="!presetRenameDraft.trim()"
+              @click="commitPresetRename()"
+            >
+              确认重命名
+            </button>
           </div>
         </div>
       </div>
