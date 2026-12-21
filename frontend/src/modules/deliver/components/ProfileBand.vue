@@ -1161,10 +1161,10 @@ async function save(): Promise<void> {
   line-height: 1.45;
 }
 
-/* Slide-over Drawer */
+/* Slide-over Drawer (docked cleanly below the 42px integrated titlebar) */
 .drawer-backdrop {
   position: fixed;
-  inset: 0;
+  inset: 42px 0 0;
   z-index: 1020;
   background: rgb(0 0 0 / 56%);
   backdrop-filter: blur(2px);
@@ -1172,13 +1172,14 @@ async function save(): Promise<void> {
 
 .spec-drawer {
   position: fixed;
-  top: 0;
+  top: 42px;
   right: 0;
   bottom: 0;
   z-index: 1030;
   display: flex;
   width: min(540px, 94vw);
   flex-direction: column;
+  border-top: 1px solid var(--border-hairline);
   border-left: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   box-shadow: var(--shadow-drawer);

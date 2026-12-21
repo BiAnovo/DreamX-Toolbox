@@ -1691,10 +1691,10 @@ html[data-theme="light"] .audio-modal-backdrop {
   margin: 3px 6px;
 }
 
-/* Right Slide-Over Drawer (词条校准 / 错误代码表) */
+/* Right Slide-Over Drawer (docked cleanly below the 42px integrated titlebar) */
 .audio-drawer-backdrop {
   position: fixed;
-  inset: 0;
+  inset: 42px 0 0;
   background: rgb(0 0 0 / 38%);
   display: flex;
   justify-content: flex-end;
