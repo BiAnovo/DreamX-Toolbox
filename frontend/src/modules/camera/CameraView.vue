@@ -141,17 +141,14 @@ onMounted(() => {
 
 <template>
   <div class="camera-page">
-    <!-- Module Action Header -->
+    <!-- Module Action Header (48px — Aligned with Deliver & Audio) -->
     <header class="module-head">
       <div class="module-head__left">
-        <span class="module-head__eyebrow">DreamX SetCamera</span>
-        <div class="module-head__title-row">
-          <h2>摄像机编号批写入</h2>
-          <span v-if="result" class="project-chip">
-            <Camera :size="12" />
-            <span>{{ result.project }}</span>
-          </span>
-        </div>
+        <span class="module-head__title">摄像机编号</span>
+        <span v-if="result" class="project-chip">
+          <Camera :size="12" />
+          <span>{{ result.project }}</span>
+        </span>
       </div>
 
       <div class="module-head__actions">
@@ -289,13 +286,22 @@ onMounted(() => {
           </div>
           <div class="cam-diff mono">
             <template v-if="item.target_value">
-              <span class="cam-val-old">{{ item.current_value || "空" }}</span>
+              <span class="cam-slot cam-slot--old" :class="{ 'is-empty': !item.current_value }">
+                {{ item.current_value || "—" }}
+              </span>
               <ArrowRight :size="12" class="cam-arrow" />
-              <span class="cam-val-new" :class="{ 'is-same': item.current_value === item.target_value }">
+              <span
+                class="cam-slot cam-slot--new"
+                :class="{ 'is-same': item.current_value === item.target_value }"
+              >
                 {{ item.target_value }}
               </span>
             </template>
-            <span v-else class="cam-val-muted">—</span>
+            <template v-else>
+              <span class="cam-slot cam-slot--old is-empty">—</span>
+              <span class="cam-arrow cam-arrow--muted" aria-hidden="true">·</span>
+              <span class="cam-slot cam-slot--none">—</span>
+            </template>
           </div>
           <div>
             <span class="cam-status-pill" :class="`is-${item.status}`">
@@ -322,45 +328,40 @@ onMounted(() => {
 
 .module-head {
   display: flex;
-  flex: 0 0 auto;
+  height: 48px;
+  flex: 0 0 48px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 22px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-elevated);
 }
 
-.module-head__eyebrow {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.module-head__title-row {
+.module-head__left {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 10px;
-  margin-top: 2px;
 }
 
-.module-head__title-row h2 {
-  margin: 0;
+.module-head__title {
   color: var(--text-primary);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .project-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border: 1px solid var(--border-hairline);
-  border-radius: 99px;
-  background: rgb(255 255 255 / 3%);
+  border-radius: 6px;
+  background: var(--bg-input);
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .module-head__actions {
@@ -371,7 +372,7 @@ onMounted(() => {
 
 .cta-badge {
   padding: 1px 6px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: rgb(12 13 16 / 14%);
   font-size: 11px;
 }
@@ -462,8 +463,8 @@ onMounted(() => {
 .dist-chip {
   padding: 2px 8px;
   border: 1px solid var(--border-hairline);
-  border-radius: 99px;
-  background: rgb(255 255 255 / 3%);
+  border-radius: 5px;
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 11px;
 }
@@ -506,7 +507,7 @@ onMounted(() => {
 }
 
 .cam-row:hover {
-  background: rgb(255 255 255 / 2.2%);
+  background: var(--bg-hover);
 }
 
 .cam-name {
@@ -516,13 +517,38 @@ onMounted(() => {
   white-space: nowrap;
 }
 
+/* Razor-straight fixed 3-column diff alignment */
 .cam-diff {
-  display: inline-flex;
+  display: grid;
+  width: 96px;
+  grid-template-columns: 32px 14px 32px;
   align-items: center;
-  gap: 6px;
+  justify-items: center;
+  gap: 8px;
 }
 
-.cam-val-old {
+.cam-slot {
+  display: inline-flex;
+  width: 32px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 11.5px;
+  line-height: 1;
+}
+
+.cam-slot--old {
+  border-color: var(--border-hairline);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+}
+
+.cam-slot--old.is-empty {
+  border-style: dashed;
+  border-color: var(--border-hairline);
+  background: transparent;
   color: var(--text-muted);
 }
 
@@ -530,53 +556,61 @@ onMounted(() => {
   color: var(--text-muted);
 }
 
-.cam-val-new {
-  padding: 1px 7px;
-  border: 1px solid var(--accent-border);
-  border-radius: 4px;
+.cam-arrow--muted {
+  opacity: 0.4;
+  font-size: 12px;
+}
+
+.cam-slot--new {
+  border-color: var(--accent-border);
   background: var(--accent-soft);
-  color: #b4d4ff;
+  color: var(--accent);
   font-weight: 600;
 }
 
-.cam-val-new.is-same {
-  border-color: var(--border-hairline);
-  background: transparent;
+.cam-slot--new.is-same {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
   color: var(--text-secondary);
+  font-weight: 500;
 }
 
-.cam-val-muted {
+.cam-slot--none {
+  border-color: transparent;
+  background: transparent;
   color: var(--text-muted);
+  opacity: 0.45;
 }
 
 .cam-status-pill {
   display: inline-flex;
   padding: 2px 7px;
-  border-radius: 4px;
-  background: rgb(255 255 255 / 5%);
+  border-radius: 5px;
+  background: var(--bg-surface);
   color: var(--text-muted);
   font-size: 11px;
+  font-weight: 500;
 }
 
 .cam-status-pill.is-will_change {
   background: var(--accent-soft);
-  color: #9dc5ff;
+  color: var(--accent);
 }
 
 .cam-status-pill.is-changed,
 .cam-status-pill.is-unchanged {
   background: var(--tone-success-soft);
-  color: #7ee7b8;
+  color: var(--tone-success);
 }
 
 .cam-status-pill.is-unmatched {
   background: var(--tone-warning-soft);
-  color: #f3c46b;
+  color: var(--tone-warning);
 }
 
 .cam-status-pill.is-failed {
   background: var(--tone-danger-soft);
-  color: #ff949e;
+  color: var(--tone-danger);
 }
 
 .cam-path {
