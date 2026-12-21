@@ -145,7 +145,7 @@ function createWindow(url) {
     titleBarOverlay: {
       color: "#00000000",
       symbolColor: "#7b8498",
-      height: 42,
+      height: 41,
     },
     show: false,
     title: "DreamX Toolbox",
@@ -156,9 +156,6 @@ function createWindow(url) {
     },
   });
   mainWindow.removeMenu();
-  mainWindow.webContents.on("dom-ready", () => {
-    void mainWindow.webContents.executeJavaScript("window.__dreamxFrameless = true;");
-  });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, target) => {
     if (target !== url && !target.startsWith(`${url}/`)) {

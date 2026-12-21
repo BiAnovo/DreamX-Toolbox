@@ -29,9 +29,8 @@ const emit = defineEmits<{
 const workspace = useWorkspaceStore();
 const { isDark, toggleTheme } = useTheme();
 const sidebarCollapsed = ref(false);
-const isElectronTitlebarOverlay = computed(() =>
-  typeof window !== "undefined" && Boolean((window as unknown as { __dreamxFrameless?: boolean }).__dreamxFrameless),
-);
+const isElectronTitlebarOverlay =
+  typeof navigator !== "undefined" && /\bElectron\b/i.test(navigator.userAgent);
 
 const navItems: Array<{
   id: ToolboxRouteId;
@@ -221,7 +220,7 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
 }
 
 .toolbox-titlebar.has-win-overlay {
-  padding-right: 146px;
+  padding-right: 156px;
 }
 
 .titlebar-left,
