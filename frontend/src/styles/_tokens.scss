@@ -1,0 +1,85 @@
+:root {
+  /* Core dark studio surfaces — pure charcoal, zero purple/blue cast */
+  --bg-canvas: #0c0d10;
+  --bg-elevated: #121318;
+  --bg-surface: #171920;
+  --bg-hover: #1d2029;
+  --bg-active: #232734;
+  --bg-popover: #181a22;
+
+  /* Soft translucent input surfaces (no harsh black holes!) */
+  --bg-input: rgb(255 255 255 / 4.8%);
+  --bg-input-hover: rgb(255 255 255 / 7%);
+  --bg-input-focus: rgb(255 255 255 / 8.5%);
+
+  /* Hairline borders — gridless aesthetic */
+  --border-hairline: rgb(255 255 255 / 6%);
+  --border-subtle: rgb(255 255 255 / 10%);
+  --border-strong: rgb(255 255 255 / 17%);
+
+  /* Typography hierarchy */
+  --text-primary: #f2f4f8;
+  --text-secondary: #98a0b3;
+  --text-muted: #646c7e;
+
+  /* Restrained single accent + high-contrast primary CTA */
+  --accent: #5e9eff;
+  --accent-hover: #82b4ff;
+  --accent-soft: rgb(94 158 255 / 14%);
+  --accent-border: rgb(94 158 255 / 38%);
+  --accent-glow: rgb(94 158 255 / 22%);
+  --cta-bg: #f2f4f8;
+  --cta-text: #0c0d10;
+  --cta-hover: #fff;
+
+  /* Semantic tones (restrained studio palette) */
+  --tone-success: #3ecf8e;
+  --tone-success-soft: rgb(62 207 142 / 13%);
+  --tone-success-border: rgb(62 207 142 / 32%);
+  --tone-warning: #e5a93c;
+  --tone-warning-soft: rgb(229 169 60 / 13%);
+  --tone-warning-border: rgb(229 169 60 / 34%);
+  --tone-danger: #ef5b67;
+  --tone-danger-soft: rgb(239 91 103 / 13%);
+  --tone-danger-border: rgb(239 91 103 / 34%);
+
+  /* Legacy aliases kept for compatibility */
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-elevated);
+  --color-surface-muted: var(--bg-surface);
+  --color-text: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-border: var(--border-subtle);
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-info: var(--accent);
+  --color-success: var(--tone-success);
+  --color-warning: var(--tone-warning);
+  --color-danger: var(--tone-danger);
+  --color-focus: var(--accent);
+
+  /* Fonts */
+  --font-ui: "Inter", -apple-system, "BlinkMacSystemFont", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", consolas, monospace;
+
+  /* Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Elevation & z-index */
+  --shadow-popover: 0 18px 42px rgb(0 0 0 / 56%), 0 0 0 1px rgb(255 255 255 / 9%);
+  --shadow-drawer: -24px 0 60px rgb(0 0 0 / 60%);
+  --z-sticky: 20;
+  --z-action: 30;
+  --z-popover: 1000;
+  --z-modal: 1050;
+  --z-feedback: 2100;
+}

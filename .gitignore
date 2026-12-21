@@ -1,0 +1,31 @@
+# Python
+.venv/
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Runtime & logs
+.resolve-mv*
+backend/.resolve-mv*
+output/
+.*.log
+*.log
+
+# Frontend / Electron
+frontend/node_modules/
+frontend/dist/
+frontend/release/
+frontend/.vite/
+frontend/coverage/
+frontend/.e2e-runtime/
+frontend/playwright-report/
+frontend/test-results/
+frontend/*.tsbuildinfo
+
+# OS
+.DS_Store
+Thumbs.db
