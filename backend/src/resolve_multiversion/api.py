@@ -1049,6 +1049,97 @@ def update_python_runtime(request: PythonRuntimeUpdateRequest):
     return snapshot
 
 
+@app.post("/api/system/repair-python")
+def repair_python_service():
+    from .bridge.resolve import clear_fusionscript_probe_cache
+    from .resolve_paths import _running_resolve_install_dirs
+
+    actions: list[str] = []
+    warnings: list[str] = []
+    needs_restart = False
+
+    saved = _read_toolbox_settings()
+    settings_dirty = False
+
+    # 1. Verify or auto-fix Resolve install directory from running Resolve.exe
+    running_dirs = _running_resolve_install_dirs() if os.name == "nt" else ()
+    custom_dir = str(saved.get("resolve_install_dir") or "").strip()
+    custom_dll_ok = bool(custom_dir and (Path(custom_dir) / "fusionscript.dll").is_file())
+    if running_dirs:
+        live_dir = running_dirs[0]
+        live_dll = live_dir / "fusionscript.dll"
+        if live_dll.is_file():
+            os.environ["RESOLVE_INSTALL_DIR"] = str(live_dir)
+            os.environ["RESOLVE_SCRIPT_LIB"] = str(live_dll)
+            if not custom_dll_ok and os.path.normcase(custom_dir) != os.path.normcase(str(live_dir)):
+                saved["resolve_install_dir"] = str(live_dir)
+                settings_dirty = True
+                actions.append(f"已自动校准 Resolve 安装目录：{live_dir}")
+    else:
+        warnings.append("未检测到运行中的 DaVinci Resolve 进程，请先启动 Resolve")
+
+    # 2. Validate saved custom Python (reset if missing or Python 2)
+    custom_py = str(saved.get("python_executable") or "").strip()
+    if custom_py:
+        exe = Path(custom_py)
+        probed = _probe_python_version(exe) if exe.is_file() else None
+        if not probed or probed[0] < 3:
+            saved.pop("python_executable", None)
+            settings_dirty = True
+            custom_py = ""
+            actions.append("检测到失效或不兼容的自定义 Python 配置，已重置为自动适配")
+
+    # 3. Check if running backend Python matches Resolve's loaded Python or saved target
+    current_exe_key = os.path.normcase(str(Path(sys.executable).resolve()))
+    resolve_loaded = _detect_resolve_loaded_python()
+    if custom_py and Path(custom_py).is_file():
+        target_key = os.path.normcase(str(Path(custom_py).resolve()))
+        if target_key != current_exe_key:
+            needs_restart = True
+            actions.append(f"已确认目标 Python 配置，需要重启 Python 服务以切换生效")
+    elif resolve_loaded and resolve_loaded.get("executable"):
+        loaded_exe = Path(resolve_loaded["executable"])
+        if loaded_exe.is_file():
+            loaded_key = os.path.normcase(str(loaded_exe.resolve()))
+            if loaded_key != current_exe_key:
+                needs_restart = True
+                actions.append(
+                    f"检测到 Resolve 已加载 Python {resolve_loaded['version']}，当前后端为 {sys.version.split()[0]}，需重启后端自动切换"
+                )
+
+    if settings_dirty:
+        _write_toolbox_settings(saved)
+
+    # 4. Clear cached fusionscript probe and force fresh Resolve bridge handshake
+    clear_fusionscript_probe_cache()
+    actions.append("已重置脚本环境探测缓存")
+
+    if state.jobs.is_busy() or state.batches.is_busy():
+        warnings.append("当前有正在执行的渲染任务，暂跳过桥接重置")
+    else:
+        try:
+            state.refresh_bridge()
+        except Exception as exc:
+            warnings.append(f"桥接重连返回异常：{exc}")
+
+    snapshot = _build_environment_snapshot()
+    if snapshot.get("resolve_connected"):
+        actions.append(
+            f"Python 服务与 DaVinci Resolve {snapshot.get('resolve_version') or ''} 连接正常"
+        )
+    elif running_dirs and not needs_restart:
+        warnings.append("Resolve 正在运行但未能建立脚本连接，请检查 Resolve 偏好设置中是否开启「本地外部脚本」")
+
+    return {
+        "ok": bool(snapshot.get("resolve_connected")) or (len(warnings) == 0),
+        "repaired": len(actions) > 0,
+        "needs_restart": needs_restart,
+        "actions": actions,
+        "warnings": warnings,
+        "environment": snapshot,
+    }
+
+
 @app.post("/api/system/resolve-dir")
 def update_resolve_dir(request: ResolveDirUpdateRequest):
     raw_dir = request.resolve_install_dir.strip()

@@ -45,6 +45,10 @@ LEGACY_TASK_TIMELINE_BIN_NAME = "__RVM_TASK_TIMELINES__"
 _SAFE_PROBE_CACHE: dict[tuple[str, str], tuple[bool, str]] = {}
 
 
+def clear_fusionscript_probe_cache() -> None:
+    _SAFE_PROBE_CACHE.clear()
+
+
 def _probe_fusionscript_in_subprocess(lib_file: Path, api_dir: Path | None) -> tuple[bool, str]:
     """Probe loading fusionscript.dll in an isolated child process so an ABI mismatch
     between the current Python and Resolve's loaded Python never crashes the server."""

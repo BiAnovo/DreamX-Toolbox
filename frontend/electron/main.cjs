@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, nativeTheme } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme } = require("electron");
 const { spawn, execFile } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -16,6 +16,8 @@ let mainWindow = null;
 let sidecar = null;
 let sidecarLog = [];
 let nodeService = null;
+let currentBackendUrl = null;
+let restartingBackend = false;
 
 function appendSidecarLog(chunk) {
   sidecarLog = `${sidecarLog}${chunk.toString("utf8")}`.slice(-8_000);
@@ -294,6 +296,7 @@ function stopBackend() {
 }
 
 function createWindow(url) {
+  currentBackendUrl = url;
   nativeTheme.themeSource = "dark";
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -311,6 +314,7 @@ function createWindow(url) {
     title: "DreamX Toolbox",
     icon: path.join(__dirname, "icon.png"),
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -319,13 +323,39 @@ function createWindow(url) {
   mainWindow.removeMenu();
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, target) => {
-    if (target !== url && !target.startsWith(`${url}/`)) {
+    const activeUrl = currentBackendUrl || url;
+    if (target !== activeUrl && !target.startsWith(`${activeUrl}/`)) {
       event.preventDefault();
     }
   });
   mainWindow.once("ready-to-show", () => mainWindow.show());
   void mainWindow.loadURL(`${url}/`);
 }
+
+ipcMain.handle("dreamx:restart-backend", async () => {
+  if (restartingBackend) {
+    return { ok: false, error: "Python 服务正在重启中，请稍候" };
+  }
+  if (devPreviewUrl()) {
+    return { ok: false, error: "当前连接外部开发服务，请手动重启本地 Python 进程" };
+  }
+  restartingBackend = true;
+  try {
+    stopChildProcess(sidecar);
+    sidecar = null;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const nextUrl = await startBackend();
+    currentBackendUrl = nextUrl;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      await mainWindow.loadURL(`${nextUrl}/`);
+    }
+    return { ok: true, url: nextUrl };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  } finally {
+    restartingBackend = false;
+  }
+});
 
 function devPreviewUrl() {
   if (app.isPackaged) return null;

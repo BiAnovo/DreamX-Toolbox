@@ -7,6 +7,7 @@ import {
   FolderOpen,
   RefreshCw,
   RotateCcw,
+  Wrench,
   XCircle,
 } from "@lucide/vue";
 import { NSelect } from "naive-ui";
@@ -50,6 +51,20 @@ interface SystemEnvironment {
   restart_required?: boolean;
 }
 
+interface RepairPythonResult {
+  ok: boolean;
+  repaired: boolean;
+  needs_restart: boolean;
+  actions: string[];
+  warnings: string[];
+  environment: SystemEnvironment;
+}
+
+interface DreamXDesktopBridge {
+  isDesktop?: boolean;
+  restartBackend?: () => Promise<{ ok: boolean; url?: string; error?: string }>;
+}
+
 const props = defineProps<{
   audioEngineOnline: boolean;
 }>();
@@ -65,6 +80,7 @@ const envInfo = ref<SystemEnvironment | null>(null);
 const checking = ref(false);
 const savingDir = ref(false);
 const savingPython = ref(false);
+const repairingPython = ref(false);
 const pythonRestartNeeded = ref(false);
 
 const localOrigin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8766";
@@ -205,6 +221,79 @@ async function savePythonRuntime(executablePath: string): Promise<void> {
   }
 }
 
+async function repairPythonService(): Promise<void> {
+  if (repairingPython.value) return;
+  repairingPython.value = true;
+  const desktopBridge = (window as Window & { dreamxDesktop?: DreamXDesktopBridge }).dreamxDesktop;
+  try {
+    let payload: RepairPythonResult | null = null;
+    try {
+      const res = await fetch("/api/system/repair-python", { method: "POST" });
+      if (res.ok) {
+        payload = (await res.json()) as RepairPythonResult;
+        envInfo.value = payload.environment;
+      }
+    } catch {
+      payload = null;
+    }
+
+    if (!payload) {
+      if (desktopBridge?.restartBackend) {
+        pushGlobalLog({ module: "system", level: "warn", tag: "REPAIR", message: "Python 服务无响应，正在尝试热重启本地后端..." });
+        const restarted = await desktopBridge.restartBackend();
+        if (restarted.ok) {
+          pythonRestartNeeded.value = false;
+          feedback.message.success("已重启 Python 服务并恢复连接");
+          return;
+        }
+        throw new Error(restarted.error || "热重启 Python 服务失败");
+      }
+      throw new Error("Python 服务离线，请重启客户端或本地服务");
+    }
+
+    for (const action of payload.actions) {
+      pushGlobalLog({ module: "system", level: "info", tag: "REPAIR", message: action });
+    }
+    for (const warn of payload.warnings) {
+      pushGlobalLog({ module: "system", level: "warn", tag: "REPAIR", message: warn });
+    }
+
+    const shouldRestart = payload.needs_restart || pythonRestartNeeded.value;
+    if (shouldRestart && desktopBridge?.restartBackend) {
+      pushGlobalLog({ module: "system", level: "info", tag: "REPAIR", message: "正在热重启 Python 服务以切换匹配的运行时..." });
+      const restarted = await desktopBridge.restartBackend();
+      if (restarted.ok) {
+        pythonRestartNeeded.value = false;
+        feedback.message.success("已自动切换并重启 Python 服务");
+        return;
+      }
+      pushGlobalLog({ module: "system", level: "warn", tag: "REPAIR", message: restarted.error || "自动热重启失败，请手动重启客户端" });
+    }
+
+    await workspace.refresh({ rereadTimelines: false });
+
+    if (payload.environment.resolve_connected) {
+      pythonRestartNeeded.value = payload.needs_restart;
+      feedback.message.success(
+        `修复完成：已连接 DaVinci Resolve ${payload.environment.resolve_version || ""}`.trim(),
+      );
+    } else if (shouldRestart) {
+      pythonRestartNeeded.value = true;
+      feedback.message.warning("已校准 Python 运行时配置，请重启客户端生效");
+    } else if (payload.warnings.length > 0) {
+      feedback.message.warning(payload.warnings[0]);
+    } else {
+      feedback.message.success("Python 服务状态检查与重置已完成");
+    }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "修复 Python 服务失败";
+    pushGlobalLog({ module: "system", level: "error", tag: "REPAIR", message: msg });
+    feedback.message.error(msg);
+  } finally {
+    repairingPython.value = false;
+  }
+}
+
 onMounted(() => {
   void fetchEnvironment().catch(() => {});
 });
@@ -323,6 +412,17 @@ onMounted(() => {
                   <XCircle v-else :size="12" />
                   <span>{{ pythonOnline ? "运行中" : "未连接" }}</span>
                 </span>
+                <button
+                  type="button"
+                  class="studio-btn studio-btn--subtle btn-compact"
+                  title="自动校准 Resolve 路径、Python 运行时并重建连接"
+                  :disabled="repairingPython"
+                  @click="repairPythonService"
+                >
+                  <RefreshCw v-if="repairingPython" :size="12" class="is-spin" />
+                  <Wrench v-else :size="12" />
+                  <span>{{ repairingPython ? "修复中" : "修复" }}</span>
+                </button>
               </div>
             </div>
 
