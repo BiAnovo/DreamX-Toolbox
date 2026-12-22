@@ -60,7 +60,7 @@ import type {
   WorkbenchItem,
 } from '../types/workspace'
 
-const RULE_STORAGE_KEY = 'workbench.ruleState.v1'
+const RULE_STORAGE_KEY = 'workbench.ruleState.v2'
 const AUDIO_EXTENSIONS = ['wav', 'mp3', 'ogg', 'flac', 'aif', 'aiff', 'm4a', 'aac'] as const
 const AUDIO_EXTENSION_SET = new Set<string>(AUDIO_EXTENSIONS)
 const TRANSCODE_FIRST_EXTENSIONS = new Set(['aif', 'aiff'])
@@ -182,7 +182,7 @@ export const useWorkspaceStore = defineStore('audioWorkspace', () => {
   const consoleLogs = ref<ConsoleLogEntry[]>([])
   const nextConsoleLogId = ref(1)
   const currentImportMode = ref<ImportMode>('flat')
-  const currentRootName = ref('演示批次')
+  const currentRootName = ref('未导入项目')
   const currentBatchId = ref(createBatchId())
   const runtimeConnected = ref(true)
   const lastOutputPath = ref('')

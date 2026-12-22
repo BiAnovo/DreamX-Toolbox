@@ -16,7 +16,7 @@ interface CameraClipItem {
 }
 
 interface CameraScanResult {
-  mode: "mock" | "resolve";
+  mode: "resolve";
   project: string;
   scope: "root" | "current";
   pattern: string;
@@ -38,6 +38,7 @@ const feedback = useAppFeedback();
 const loading = ref(false);
 const applying = ref(false);
 const result = ref<CameraScanResult | null>(null);
+const scanError = ref("");
 const filterMode = ref<"all" | "changes" | "unmatched">("all");
 
 const config = reactive({
@@ -90,6 +91,7 @@ async function requestCamera(endpoint: "/api/camera/preview" | "/api/camera/appl
 async function scanPreview(): Promise<void> {
   if (loading.value || applying.value) return;
   loading.value = true;
+  scanError.value = "";
   try {
     const data = await requestCamera("/api/camera/preview");
     result.value = data;
@@ -101,6 +103,8 @@ async function scanPreview(): Promise<void> {
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : "扫描媒体池失败";
+    scanError.value = msg;
+    result.value = null;
     pushGlobalLog({ module: "camera", level: "error", tag: "SCAN", message: msg });
     feedback.message.error(msg);
   } finally {
@@ -270,6 +274,9 @@ onMounted(() => {
 
       <div v-if="!result && loading" class="cam-empty">
         正在扫描 DaVinci Resolve 媒体池…
+      </div>
+      <div v-else-if="scanError" class="cam-empty">
+        {{ scanError }}
       </div>
       <div v-else-if="filteredItems.length === 0" class="cam-empty">
         当前筛选下暂无素材记录

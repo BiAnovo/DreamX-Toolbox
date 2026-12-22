@@ -28,7 +28,7 @@ class CameraClipItem(BaseModel):
 
 
 class CameraScanResult(BaseModel):
-    mode: Literal["mock", "resolve"]
+    mode: Literal["resolve"] = "resolve"
     project: str
     scope: Literal["root", "current"]
     pattern: str
@@ -44,18 +44,6 @@ class CameraScanResult(BaseModel):
     failed: int
     camera_distribution: dict[str, int]
     items: list[CameraClipItem]
-
-
-_MOCK_CLIPS: list[dict[str, str]] = [
-    {"file_name": "A003C163_260908GI.mp4", "file_path": r"D:\Footage\Day01\CamA\A003C163_260908GI.mp4", "camera": ""},
-    {"file_name": "A004C012_260908GI.mp4", "file_path": r"D:\Footage\Day01\CamA\A004C012_260908GI.mp4", "camera": "A"},
-    {"file_name": "B011C045_260908.mov", "file_path": r"D:\Footage\Day01\CamB\B011C045_260908.mov", "camera": ""},
-    {"file_name": "B012C088_260908.mov", "file_path": r"D:\Footage\Day01\CamB\B012C088_260908.mov", "camera": "A"},
-    {"file_name": "C001C009_采访主机.mp4", "file_path": r"D:\Footage\Day01\CamC\C001C009_采访主机.mp4", "camera": ""},
-    {"file_name": "A003C163_260908GI.mp4", "file_path": r"D:\Footage\Day01\CamA\A003C163_260908GI.mp4", "camera": ""},
-    {"file_name": "BGM_高潮情绪配乐.wav", "file_path": r"D:\Audio\BGM\BGM_高潮情绪配乐.wav", "camera": ""},
-    {"file_name": "片头包装参考.mp4", "file_path": r"D:\Assets\片头包装参考.mp4", "camera": ""},
-]
 
 
 def _normalize_path(path: str) -> str:
@@ -85,120 +73,23 @@ def _iter_folder_clips(folder: Any) -> Iterable[Any]:
         yield from _iter_folder_clips(sub)
 
 
-def _run_mock(req: CameraRequest, *, apply: bool) -> CameraScanResult:
-    try:
-        compiled = re.compile(req.pattern)
-    except re.error as exc:
-        raise ValueError(f"正则表达式语法错误：{exc}") from exc
-
-    seen_paths: set[str] = set()
-    dist: Counter[str] = Counter()
-    items: list[CameraClipItem] = []
-    will_change = unchanged = unmatched = audio_skipped = duplicate_skipped = 0
-
-    for entry in _MOCK_CLIPS:
-        file_name = entry["file_name"]
-        file_path = entry["file_path"]
-        current_value = entry["camera"]
-        ext = os.path.splitext(file_path)[1].lower()
-        if not file_path or ext in AUDIO_EXTENSIONS:
-            audio_skipped += 1
-            items.append(CameraClipItem(
-                file_name=file_name,
-                file_path=file_path,
-                current_value=current_value,
-                status="audio_skipped",
-                detail="音频或无路径素材已忽略",
-            ))
-            continue
-
-        norm = _normalize_path(file_path)
-        if req.dedupe_by_path and norm in seen_paths:
-            duplicate_skipped += 1
-            items.append(CameraClipItem(
-                file_name=file_name,
-                file_path=file_path,
-                current_value=current_value,
-                status="duplicate",
-                detail="按路径去重跳过",
-            ))
-            continue
-        seen_paths.add(norm)
-
-        target = _extract_camera(compiled, file_name)
-        if target is None:
-            unmatched += 1
-            items.append(CameraClipItem(
-                file_name=file_name,
-                file_path=file_path,
-                current_value=current_value,
-                status="unmatched",
-                detail="未匹配机位命名规则",
-            ))
-            continue
-
-        dist[target] += 1
-        if current_value == target:
-            unchanged += 1
-            items.append(CameraClipItem(
-                file_name=file_name,
-                file_path=file_path,
-                current_value=current_value,
-                target_value=target,
-                status="unchanged",
-            ))
-            continue
-
-        will_change += 1
-        if apply:
-            entry["camera"] = target
-            items.append(CameraClipItem(
-                file_name=file_name,
-                file_path=file_path,
-                current_value=current_value,
-                target_value=target,
-                status="changed",
-                detail="已写入模拟媒体池",
-            ))
-        else:
-            items.append(CameraClipItem(
-                file_name=file_name,
-                file_path=file_path,
-                current_value=current_value,
-                target_value=target,
-                status="will_change",
-            ))
-
-    return CameraScanResult(
-        mode="mock",
-        project="Mock Project",
-        scope=req.scope,
-        pattern=req.pattern,
-        target_property=req.target_property,
-        applied=apply,
-        saved=True if (apply and req.save_project) else None,
-        total_scanned=len(_MOCK_CLIPS),
-        will_change=will_change,
-        unchanged=unchanged,
-        unmatched=unmatched,
-        audio_skipped=audio_skipped,
-        duplicate_skipped=duplicate_skipped,
-        failed=0,
-        camera_distribution=dict(sorted(dist.items())),
-        items=items,
-    )
+def _resolve_handle(bridge: Any) -> Any:
+    resolve = getattr(bridge, "_resolve", None)
+    if resolve is not None:
+        return resolve
+    connect = getattr(bridge, "_connect", None)
+    if callable(connect):
+        return connect()
+    raise RuntimeError("当前后端未连接到真实 DaVinci Resolve，请在「环境与设置」检查或修复 Python 与 Resolve 连接。")
 
 
 def run_camera_operation(bridge: Any, req: CameraRequest, *, apply: bool) -> CameraScanResult:
-    if getattr(bridge, "mode", "mock") == "mock":
-        return _run_mock(req, apply=apply)
-
     try:
         compiled = re.compile(req.pattern)
     except re.error as exc:
         raise ValueError(f"正则表达式语法错误：{exc}") from exc
 
-    resolve = bridge._connect()  # type: ignore[attr-defined]
+    resolve = _resolve_handle(bridge)
     if resolve is None:
         raise RuntimeError("无法连接 DaVinci Resolve，请确认 Resolve 已打开并允许外部脚本。")
 
@@ -227,7 +118,14 @@ def run_camera_operation(bridge: Any, req: CameraRequest, *, apply: bool) -> Cam
             props = clip.GetClipProperty() or {}
             file_name = str(props.get("File Name") or clip.GetName() or "").strip()
             file_path = str(props.get("File Path") or "").strip()
-            current_value = str(props.get(req.target_property) or "").strip()
+            meta_value = ""
+            try:
+                raw_meta = clip.GetMetadata(req.target_property)
+                if raw_meta is not None:
+                    meta_value = str(raw_meta).strip()
+            except Exception:
+                meta_value = ""
+            current_value = meta_value or str(props.get(req.target_property) or "").strip()
         except Exception as exc:
             failed += 1
             items.append(CameraClipItem(

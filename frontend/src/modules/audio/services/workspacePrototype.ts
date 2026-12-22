@@ -38,8 +38,8 @@ const demoDurations = [18, 23, 16, 12, 31, 28, 9, 42, 7, 14, 37, 11, 20, 46, 53]
 const demoSizesMb = [3.6, 4.2, 3.1, 2.4, 5.3, 4.8, 1.6, 7.4, 1.2, 2.8, 6.1, 1.9, 3.7, 8.6, 9.1]
 
 export const batchMetaSeed: BatchMeta = {
-  batchName: '手游战斗音效补录批次 A-12',
-  note: '本批次以战斗反馈和环境补充为主，需优先清理冲突项后再统一导出。',
+  batchName: '',
+  note: '',
 }
 
 export const exportLogDraftSeed: ExportLogDraft = {
@@ -48,8 +48,8 @@ export const exportLogDraftSeed: ExportLogDraft = {
 }
 
 export const segmentTypeConfig: Record<SegmentType, SegmentTypeMeta> = {
-  category: { label: '分类', defaultTitle: '分类', defaultValue: '自定义分类' },
-  desc: { label: '描述', defaultTitle: '内容描述', defaultValue: '补充描述' },
+  category: { label: '分类', defaultTitle: '分类', defaultValue: '分类' },
+  desc: { label: '描述', defaultTitle: '内容描述', defaultValue: '内容描述' },
   num: { label: '编号', defaultTitle: '编号', defaultValue: '01' },
   datetime: { label: '时间戳', defaultTitle: '时间戳', defaultValue: 'YYMMDD' },
 }
@@ -62,7 +62,7 @@ export const defaultSegments: SegmentConfig[] = [
     type: 'category',
     title: '大类',
     assignMode: '统一填写',
-    assignValue: '设计',
+    assignValue: '大类',
     connector: '_',
     connectorCustom: '',
     wrap: '无',
@@ -74,9 +74,9 @@ export const defaultSegments: SegmentConfig[] = [
   {
     id: '2',
     type: 'category',
-    title: '风格组',
+    title: '分类',
     assignMode: '统一填写',
-    assignValue: '风格可爱+萌感',
+    assignValue: '分类',
     connector: '_',
     connectorCustom: '',
     wrap: '无',
@@ -90,7 +90,7 @@ export const defaultSegments: SegmentConfig[] = [
     type: 'desc',
     title: '内容描述',
     assignMode: '各自描述',
-    assignValue: '爆炸重击',
+    assignValue: '内容描述',
     connector: '无',
     connectorCustom: '',
     wrap: '[]',
@@ -825,16 +825,16 @@ export function createInitialPresets(): PresetEntry[] {
     segments: clone(defaultSegments).filter((segment) => segment.type !== 'category' || segment.id !== '2'),
   }
   const platformConfig = {
-    name: '平台通用',
+    name: '通用三段',
     segments: clone(defaultSegments).map((segment) =>
-      segment.id === '2' ? { ...segment, assignValue: '平台通用' } : segment,
+      segment.id === '2' ? { ...segment, title: '子类', assignValue: '子类' } : segment,
     ),
   }
 
   return [
     createPresetEntry(1, '标准四段', currentConfig),
     createPresetEntry(2, '短命名三段', shortConfig),
-    createPresetEntry(3, '平台通用', platformConfig),
+    createPresetEntry(3, '通用三段', platformConfig),
   ]
 }
 

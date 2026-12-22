@@ -394,10 +394,10 @@ function timelineIssueText(row: TimelineSummary | undefined): string {
   return [...new Set((row.errors ?? []).filter(Boolean))].join("；");
 }
 
-function statusTone(row: TimelineSummary): "ready" | "warn" | "err" {
-  if (row.is_internal) return "warn";
+function statusTone(row: TimelineSummary): "ready" | "warn" | "err" | "muted" {
+  if (row.is_internal) return "muted";
   if (isRoleMissing(row, "dia") || isRoleMissing(row, "bgm")) {
-    return isVersionEligible(row, FINAL_VERSION) ? "ready" : "warn";
+    return "warn";
   }
   return row.compliant ? "ready" : "err";
 }
@@ -405,9 +405,26 @@ function statusTone(row: TimelineSummary): "ready" | "warn" | "err" {
 function statusText(row: TimelineSummary): string {
   if (row.is_internal) return "内部副本";
   if (isRoleMissing(row, "dia") || isRoleMissing(row, "bgm")) {
-    return isVersionEligible(row, FINAL_VERSION) ? "成片可导出" : "待映射音轨";
+    return isVersionEligible(row, FINAL_VERSION) ? "仅成片可导" : "待映射音轨";
   }
-  return row.compliant ? "已就绪" : "轨道异常";
+  return row.compliant ? "全规格就绪" : "轨道异常";
+}
+
+function statusTooltip(row: TimelineSummary): string {
+  if (row.is_internal) return "内部临时时间线（不可导出）";
+  const trackCounts = `${row.audio_track_count ?? 0} 音轨 · ${row.subtitle_track_count ?? subtitleTracks(row).length} 字幕轨`;
+  const missing: string[] = [];
+  if (isRoleMissing(row, "dia")) missing.push("DIA");
+  if (isRoleMissing(row, "bgm")) missing.push("BGM");
+  if (missing.length > 0) {
+    const prefix = isVersionEligible(row, FINAL_VERSION) ? "仅成片可导" : "待映射音轨";
+    return `${prefix} · 未映射 ${missing.join(" / ")}（${trackCounts}）`;
+  }
+  if (row.compliant) {
+    return `全规格就绪（${trackCounts}）`;
+  }
+  const detail = timelineIssueText(row);
+  return detail ? `轨道异常 · ${detail}` : `轨道异常（${trackCounts}）`;
 }
 
 function subtitleTracks(row: TimelineSummary) {
@@ -985,23 +1002,16 @@ function openBulkTrackFromSelection(): void {
             </button>
           </div>
 
-          <!-- Col 1: Timeline Identity -->
+          <!-- Col 1: Timeline Identity (Compact Single-Line) -->
           <div class="tl-identity">
-            <div class="tl-identity__top">
-              <span class="tl-dot" :class="`is-${statusTone(row)}`" :title="statusText(row)" />
-              <span class="tl-name" :title="`${row.name} (${row.timeline_id})`">{{ row.name }}</span>
-              <span v-if="row.is_current" class="tl-current-tag">当前</span>
-            </div>
-            <div class="tl-identity__sub mono">
-              <span>{{ row.audio_track_count ?? 0 }}A · {{ row.subtitle_track_count ?? subtitleTracks(row).length }}S</span>
-              <span
-                class="tl-state-label"
-                :class="`is-${statusTone(row)}`"
-                :title="timelineIssueText(row) || statusText(row)"
-              >
-                · {{ timelineIssueText(row) || statusText(row) }}
-              </span>
-            </div>
+            <NTooltip placement="top-start">
+              <template #trigger>
+                <span class="tl-dot" :class="`is-${statusTone(row)}`" />
+              </template>
+              {{ statusTooltip(row) }}
+            </NTooltip>
+            <span class="tl-name" :title="`${row.name} (${row.timeline_id})`">{{ row.name }}</span>
+            <span v-if="row.is_current" class="tl-current-tag">当前</span>
           </div>
 
           <!-- Col 2: Borderless inline editable output basename -->
@@ -1529,8 +1539,8 @@ function openBulkTrackFromSelection(): void {
 }
 
 .tl-row {
-  min-height: 54px;
-  padding: 7px 0;
+  min-height: 38px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--border-hairline);
   transition: background-color 110ms ease;
 }
@@ -1541,10 +1551,6 @@ function openBulkTrackFromSelection(): void {
 
 .tl-row.is-selected {
   background: rgb(94 158 255 / 4.8%);
-}
-
-.tl-row.is-warn {
-  background: rgb(229 169 60 / 3%);
 }
 
 .tl-row.is-err {
@@ -1583,15 +1589,8 @@ function openBulkTrackFromSelection(): void {
   cursor: not-allowed;
 }
 
-/* Identity Column */
+/* Identity Column (Single-Line Compact) */
 .tl-identity {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tl-identity__top {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -1603,6 +1602,7 @@ function openBulkTrackFromSelection(): void {
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
+  cursor: help;
 }
 
 .tl-dot.is-ready {
@@ -1617,11 +1617,16 @@ function openBulkTrackFromSelection(): void {
   background: var(--tone-danger);
 }
 
+.tl-dot.is-muted {
+  background: var(--text-muted);
+  opacity: 0.55;
+}
+
 .tl-name {
   overflow: hidden;
   color: var(--text-primary);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1634,31 +1639,6 @@ function openBulkTrackFromSelection(): void {
   color: #a6caff;
   font-size: 10px;
   font-weight: 500;
-}
-
-.tl-identity__sub {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 5px;
-  padding-left: 15px;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.tl-state-label {
-  overflow: hidden;
-  font-family: var(--font-ui);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tl-state-label.is-warn {
-  color: var(--tone-warning);
-}
-
-.tl-state-label.is-err {
-  color: #ff949e;
 }
 
 /* Borderless Filename Input */
