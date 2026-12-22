@@ -19,6 +19,7 @@ function sidecarEnvironment({
   runtimeRoot,
   resolveDirectory,
   portablePythonHome,
+  pythonPath,
   buildId,
 }) {
   const environment = { ...baseEnvironment };
@@ -33,6 +34,9 @@ function sidecarEnvironment({
     }
     environment.PYTHON3HOME = path.resolve(portablePythonHome);
     environment.RESOLVE_MV_PORTABLE_PYTHON_HOME = path.resolve(portablePythonHome);
+    environment.PYTHONNOUSERSITE = "1";
+  } else if (pythonPath) {
+    environment.PYTHONPATH = pythonPath;
   }
 
   if (resolveDirectory) {
@@ -48,7 +52,6 @@ function sidecarEnvironment({
 
   return {
     ...environment,
-    PYTHONNOUSERSITE: "1",
     RESOLVE_MV_BRIDGE: "resolve",
     RESOLVE_MV_BUILD_ID: buildId,
     RESOLVE_MV_PYTHON3HOME_INHERITED: inheritedPython3Home ? "1" : "0",

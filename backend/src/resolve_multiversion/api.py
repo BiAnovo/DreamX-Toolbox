@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import shutil
+import subprocess
 import sys
 import threading
 from io import BytesIO
@@ -803,6 +804,10 @@ class ResolveDirUpdateRequest(BaseModel):
     resolve_install_dir: str = ""
 
 
+class PythonRuntimeUpdateRequest(BaseModel):
+    python_executable: str = ""
+
+
 def _toolbox_settings_path() -> Path:
     appdata = os.environ.get("APPDATA") or str(Path.home())
     return Path(appdata) / "DreamX-Toolbox" / "settings.json"
@@ -823,6 +828,141 @@ def _write_toolbox_settings(data: dict[str, Any]) -> None:
     path = _toolbox_settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _detect_resolve_loaded_python() -> dict[str, str] | None:
+    """Inspect a running Resolve.exe process to see which python3XX.dll it loaded."""
+    if os.name != "nt":
+        return None
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    cmd = (
+        "Get-Process -Name 'Resolve' -ErrorAction SilentlyContinue "
+        "| ForEach-Object { $_.Modules } "
+        "| Where-Object { $_.ModuleName -match '^python3\\d+\\.dll$' } "
+        "| Select-Object -First 1 -ExpandProperty FileName"
+    )
+    try:
+        res = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=4,
+            creationflags=creation_flags,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    dll_path = (res.stdout or "").strip()
+    if not dll_path:
+        return None
+    dll_file = Path(dll_path)
+    exe_file = dll_file.parent / "python.exe"
+    stem = dll_file.stem.lower()  # e.g. python314
+    ver_hint = f"3.{stem[7:]}" if stem.startswith("python3") and stem[7:].isdigit() else "3.x"
+    return {
+        "dll": str(dll_file),
+        "executable": str(exe_file) if exe_file.is_file() else "",
+        "version": ver_hint,
+    }
+
+
+def _probe_python_version(exe: Path) -> tuple[int, str] | None:
+    if not exe.is_file():
+        return None
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        res = subprocess.run(
+            [str(exe), "-c", "import sys; print(f'{sys.version_info.major}|{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}')"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=4,
+            creationflags=creation_flags,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if res.returncode != 0:
+        return None
+    parts = (res.stdout or "").strip().split("|")
+    if len(parts) != 2 or not parts[0].isdigit():
+        return None
+    return int(parts[0]), parts[1]
+
+
+def _discover_python3_installations(resolve_loaded: dict[str, str] | None) -> list[dict[str, Any]]:
+    candidates: list[Path] = []
+    seen: set[str] = set()
+
+    def add_candidate(raw: str | Path | None) -> None:
+        if not raw:
+            return
+        p = Path(raw)
+        if not p.is_file():
+            return
+        key = os.path.normcase(str(p.resolve()))
+        if key not in seen:
+            seen.add(key)
+            candidates.append(p.resolve())
+
+    add_candidate(sys.executable)
+    if resolve_loaded and resolve_loaded.get("executable"):
+        add_candidate(resolve_loaded["executable"])
+    add_candidate(shutil.which("python"))
+    add_candidate(shutil.which("python3"))
+
+    local_py_root = Path(os.environ.get("LOCALAPPDATA") or "") / "Programs" / "Python"
+    if local_py_root.is_dir():
+        for child in sorted(local_py_root.iterdir(), reverse=True):
+            add_candidate(child / "python.exe")
+
+    if os.name == "nt":
+        creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        try:
+            res = subprocess.run(
+                ["py", "-0p"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=3,
+                creationflags=creation_flags,
+            )
+            for line in (res.stdout or "").splitlines():
+                idx = line.find(":\\")
+                if idx > 0:
+                    add_candidate(line[idx - 1:].strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    current_key = os.path.normcase(str(Path(sys.executable).resolve()))
+    resolve_exe_key = (
+        os.path.normcase(str(Path(resolve_loaded["executable"]).resolve()))
+        if resolve_loaded and resolve_loaded.get("executable") and Path(resolve_loaded["executable"]).is_file()
+        else ""
+    )
+
+    items: list[dict[str, Any]] = []
+    for exe in candidates:
+        probed = _probe_python_version(exe)
+        if not probed:
+            continue
+        major, version = probed
+        if major < 3:
+            continue
+        key = os.path.normcase(str(exe))
+        is_current = key == current_key
+        is_resolve_match = bool(resolve_exe_key and key == resolve_exe_key) or bool(
+            resolve_loaded and version.startswith(f"{resolve_loaded['version']}.")
+        )
+        items.append({
+            "path": str(exe),
+            "version": version,
+            "is_current": is_current,
+            "is_resolve_match": is_resolve_match,
+        })
+    return items
 
 
 def _detect_resolve_install(custom_dir: str | None) -> tuple[str | None, bool, str | None]:
@@ -853,12 +993,19 @@ def _detect_resolve_install(custom_dir: str | None) -> tuple[str | None, bool, s
 def _build_environment_snapshot() -> dict[str, Any]:
     saved = _read_toolbox_settings()
     custom_dir = str(saved.get("resolve_install_dir") or "").strip()
+    custom_python = str(saved.get("python_executable") or "").strip()
     detected_dir, dll_found, dll_path = _detect_resolve_install(custom_dir)
+    resolve_loaded_py = _detect_resolve_loaded_python()
+    available_pythons = _discover_python3_installations(resolve_loaded_py)
     ffmpeg_path = shutil.which("ffmpeg")
     diag = state.diagnostics.get()
     return {
         "python_version": sys.version.split()[0],
         "python_executable": sys.executable,
+        "python_mode": "custom" if custom_python else "auto",
+        "python_custom_executable": custom_python,
+        "resolve_loaded_python": resolve_loaded_py,
+        "available_pythons": available_pythons,
         "resolve_mode": diag.mode,
         "resolve_connected": diag.connected,
         "resolve_version": diag.resolve_version,
@@ -875,6 +1022,31 @@ def _build_environment_snapshot() -> dict[str, Any]:
 @app.get("/api/system/environment")
 def get_system_environment():
     return _build_environment_snapshot()
+
+
+@app.post("/api/system/python-runtime")
+def update_python_runtime(request: PythonRuntimeUpdateRequest):
+    raw_exe = request.python_executable.strip()
+    if raw_exe:
+        exe = Path(raw_exe)
+        if not exe.is_file():
+            raise HTTPException(status_code=422, detail=f"未找到所选 Python 可执行文件：{raw_exe}")
+        probed = _probe_python_version(exe)
+        if not probed:
+            raise HTTPException(status_code=422, detail="所选文件不是有效的 Python 解释器")
+        major, version = probed
+        if major < 3:
+            raise HTTPException(status_code=422, detail=f"不支持 Python {version}，请选择 Python 3.x")
+
+    saved = _read_toolbox_settings()
+    if raw_exe:
+        saved["python_executable"] = raw_exe
+    else:
+        saved.pop("python_executable", None)
+    _write_toolbox_settings(saved)
+    snapshot = _build_environment_snapshot()
+    snapshot["restart_required"] = True
+    return snapshot
 
 
 @app.post("/api/system/resolve-dir")

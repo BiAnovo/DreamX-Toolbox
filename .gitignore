@@ -25,6 +25,7 @@ frontend/.e2e-runtime/
 frontend/playwright-report/
 frontend/test-results/
 frontend/*.tsbuildinfo
+frontend/*.exe
 
 # OS
 .DS_Store

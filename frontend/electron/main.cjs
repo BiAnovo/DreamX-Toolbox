@@ -42,32 +42,133 @@ function sidecarExecutable() {
   return path.join(root, "backend", "resolve-mv-sidecar", SIDECAR_NAME);
 }
 
-function sidecarCommand() {
+function readToolboxSettings() {
+  try {
+    const appData = process.env.APPDATA || app.getPath("appData");
+    const settingsPath = path.join(appData, "DreamX-Toolbox", "settings.json");
+    if (!fs.existsSync(settingsPath)) return {};
+    const parsed = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function savedResolveInstallDir() {
+  const parsed = readToolboxSettings();
+  const dir = typeof parsed?.resolve_install_dir === "string" ? parsed.resolve_install_dir.trim() : "";
+  return dir || null;
+}
+
+function savedPythonExecutable() {
+  const parsed = readToolboxSettings();
+  const exe = typeof parsed?.python_executable === "string" ? parsed.python_executable.trim() : "";
+  return exe || null;
+}
+
+function execFileAsync(file, args, options = {}) {
+  return new Promise((resolve) => {
+    execFile(
+      file,
+      args,
+      { windowsHide: true, timeout: 4_000, ...options },
+      (error, stdout, stderr) => {
+        resolve({
+          ok: !error,
+          stdout: String(stdout || "").trim(),
+          stderr: String(stderr || "").trim(),
+        });
+      },
+    );
+  });
+}
+
+async function detectResolveLoadedPython() {
+  if (process.platform !== "win32") return null;
+  const cmd =
+    "Get-Process -Name 'Resolve' -ErrorAction SilentlyContinue " +
+    "| ForEach-Object { $_.Modules } " +
+    "| Where-Object { $_.ModuleName -match '^python3\\d+\\.dll$' } " +
+    "| Select-Object -First 1 -ExpandProperty FileName";
+  const res = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd]);
+  if (!res.ok || !res.stdout) return null;
+  const exePath = path.join(path.dirname(res.stdout), "python.exe");
+  return fs.existsSync(exePath) ? exePath : null;
+}
+
+function externalPythonLaunchSpec(executable, devBackendSrc, portableSitePackages) {
+  if (devBackendSrc && fs.existsSync(path.join(devBackendSrc, "resolve_multiversion", "sidecar.py"))) {
+    return {
+      executable,
+      args: ["-m", "resolve_multiversion.sidecar"],
+      pythonPath: devBackendSrc,
+    };
+  }
+  if (portableSitePackages && fs.existsSync(path.join(portableSitePackages, "resolve_multiversion", "sidecar.py"))) {
+    const bootstrap =
+      `import sys; sys.path.append(${JSON.stringify(portableSitePackages)}); ` +
+      "from resolve_multiversion.sidecar import main; main()";
+    return {
+      executable,
+      args: ["-c", bootstrap],
+      pythonPath: undefined,
+    };
+  }
+  return null;
+}
+
+async function probeExternalPython(executable) {
+  if (!executable || !fs.existsSync(executable)) return false;
+  const checkScript =
+    "import sys; assert sys.version_info.major >= 3; " +
+    "import fastapi, uvicorn, pydantic; print(sys.version.split()[0])";
+  const res = await execFileAsync(executable, ["-c", checkScript]);
+  return res.ok;
+}
+
+async function resolveSidecarCommand() {
   const legacyExecutable = sidecarExecutable();
   const sidecarRoot = path.dirname(legacyExecutable);
   const portablePython = path.join(sidecarRoot, "python", "python.exe");
-  const portableModule = path.join(sidecarRoot, "python", "Lib", "site-packages", "resolve_multiversion", "sidecar.py");
-  if (fs.existsSync(portablePython) && fs.existsSync(portableModule)) {
+  const portableSitePackages = path.join(sidecarRoot, "python", "Lib", "site-packages");
+  const portableModule = path.join(portableSitePackages, "resolve_multiversion", "sidecar.py");
+  const hasPortable = fs.existsSync(portablePython) && fs.existsSync(portableModule);
+  const devBackendSrc = app.isPackaged ? null : path.join(__dirname, "..", "..", "backend", "src");
+
+  const customPython = savedPythonExecutable();
+  if (customPython) {
+    if (await probeExternalPython(customPython)) {
+      const spec = externalPythonLaunchSpec(customPython, devBackendSrc, portableSitePackages);
+      if (spec) return spec;
+    }
+    appendSidecarLog(`[DreamX] Custom Python "${customPython}" unavailable or missing dependencies; falling back.\n`);
+  } else {
+    const resolveMatchedPython = await detectResolveLoadedPython();
+    if (resolveMatchedPython && (await probeExternalPython(resolveMatchedPython))) {
+      const spec = externalPythonLaunchSpec(resolveMatchedPython, devBackendSrc, portableSitePackages);
+      if (spec) return spec;
+    }
+  }
+
+  if (hasPortable) {
     return {
       executable: portablePython,
       args: ["-E", "-s", "-B", "-m", "resolve_multiversion.sidecar"],
       portablePythonHome: path.dirname(portablePython),
     };
   }
-  return { executable: legacyExecutable, args: [] };
-}
 
-function savedResolveInstallDir() {
-  try {
-    const appData = process.env.APPDATA || app.getPath("appData");
-    const settingsPath = path.join(appData, "DreamX-Toolbox", "settings.json");
-    if (!fs.existsSync(settingsPath)) return null;
-    const parsed = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
-    const dir = typeof parsed?.resolve_install_dir === "string" ? parsed.resolve_install_dir.trim() : "";
-    return dir || null;
-  } catch {
-    return null;
+  if (devBackendSrc) {
+    for (const candidate of ["python", "python3"]) {
+      const res = await execFileAsync(candidate, ["-c", "import sys; print(sys.executable)"]);
+      if (res.ok && res.stdout && (await probeExternalPython(res.stdout))) {
+        const spec = externalPythonLaunchSpec(res.stdout, devBackendSrc, portableSitePackages);
+        if (spec) return spec;
+      }
+    }
   }
+
+  return { executable: legacyExecutable, args: [] };
 }
 
 function resolveInstallDirectory(environment = process.env) {
@@ -76,8 +177,10 @@ function resolveInstallDirectory(environment = process.env) {
     savedResolveInstallDir(),
     configuredLibrary ? path.dirname(configuredLibrary) : null,
     environment.RESOLVE_INSTALL_DIR,
+    "C:\\Tools\\DaVinci Resolve",
     "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve",
     "D:\\Davinci",
+    "D:\\Program Files\\Blackmagic Design\\DaVinci Resolve",
   ];
   for (const candidate of candidates) {
     if (candidate && fs.existsSync(path.join(candidate, "fusionscript.dll"))) {
@@ -150,11 +253,11 @@ function waitForBackend(url) {
 }
 
 async function startBackend() {
-  const command = sidecarCommand();
+  sidecarLog = [];
+  const command = await resolveSidecarCommand();
   const port = await allocatePort();
   const runtimeRoot = path.join(app.getPath("userData"), "runtime");
   const resolveDirectory = resolveInstallDirectory();
-  sidecarLog = [];
   sidecar = spawn(command.executable, [...command.args, "--port", String(port)], {
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -163,6 +266,7 @@ async function startBackend() {
       runtimeRoot,
       resolveDirectory,
       portablePythonHome: command.portablePythonHome,
+      pythonPath: command.pythonPath,
       buildId: SIDECAR_BUILD_ID,
     }),
     ...(resolveDirectory ? { cwd: resolveDirectory } : {}),

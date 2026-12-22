@@ -9,6 +9,7 @@ import {
   RotateCcw,
   XCircle,
 } from "@lucide/vue";
+import { NSelect } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
 
 import { api } from "@/api/client";
@@ -16,9 +17,26 @@ import { useAppFeedback } from "@/composables/useAppFeedback";
 import { pushGlobalLog } from "@/shell/useGlobalLogs";
 import { useWorkspaceStore } from "@/stores/workspace";
 
+interface DiscoveredPython {
+  path: string;
+  version: string;
+  is_current: boolean;
+  is_resolve_match: boolean;
+}
+
+interface ResolveLoadedPython {
+  dll: string;
+  executable: string;
+  version: string;
+}
+
 interface SystemEnvironment {
   python_version: string;
   python_executable: string;
+  python_mode: "auto" | "custom";
+  python_custom_executable: string;
+  resolve_loaded_python: ResolveLoadedPython | null;
+  available_pythons: DiscoveredPython[];
   resolve_mode: string;
   resolve_connected: boolean;
   resolve_version: string | null;
@@ -29,6 +47,7 @@ interface SystemEnvironment {
   resolve_dll_path: string | null;
   ffmpeg_available: boolean;
   ffmpeg_path: string | null;
+  restart_required?: boolean;
 }
 
 const props = defineProps<{
@@ -45,9 +64,38 @@ const feedback = useAppFeedback();
 const envInfo = ref<SystemEnvironment | null>(null);
 const checking = ref(false);
 const savingDir = ref(false);
+const savingPython = ref(false);
+const pythonRestartNeeded = ref(false);
 
 const localOrigin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8766";
 const pythonOnline = computed(() => Boolean(envInfo.value || workspace.ready || workspace.initialization?.connected));
+
+const selectedPythonValue = computed(() => envInfo.value?.python_custom_executable || "");
+
+const pythonSelectOptions = computed(() => {
+  const autoLabel = envInfo.value?.resolve_loaded_python
+    ? `自动适配（匹配 Resolve ${envInfo.value.resolve_loaded_python.version}）`
+    : "自动适配（推荐）";
+  const options: Array<{ label: string; value: string }> = [
+    { label: autoLabel, value: "" },
+  ];
+  const list = envInfo.value?.available_pythons ?? [];
+  for (const item of list) {
+    const tags: string[] = [];
+    if (item.is_resolve_match) tags.push("匹配 Resolve");
+    if (item.is_current) tags.push("当前运行");
+    const suffix = tags.length > 0 ? ` · ${tags.join(" / ")}` : "";
+    options.push({
+      label: `Python ${item.version}${suffix}`,
+      value: item.path,
+    });
+  }
+  const custom = envInfo.value?.python_custom_executable;
+  if (custom && !options.some((opt) => opt.value === custom)) {
+    options.push({ label: `自定义 · ${custom}`, value: custom });
+  }
+  return options;
+});
 
 async function fetchEnvironment(): Promise<void> {
   const res = await fetch("/api/system/environment");
@@ -123,6 +171,37 @@ async function pickResolveDirectory(): Promise<void> {
     await saveResolveDir(picked.path);
   } catch (error) {
     feedback.message.error(error instanceof Error ? error.message : "打开目录选择器失败");
+  }
+}
+
+async function savePythonRuntime(executablePath: string): Promise<void> {
+  if (savingPython.value) return;
+  savingPython.value = true;
+  try {
+    const res = await fetch("/api/system/python-runtime", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ python_executable: executablePath }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload?.detail || `保存失败（HTTP ${res.status}）`);
+    }
+    envInfo.value = payload as SystemEnvironment;
+    pythonRestartNeeded.value = Boolean(payload?.restart_required);
+    const label = executablePath ? `已指定 Python：${executablePath}` : "已切换为 Python 3.x 自动适配模式";
+    pushGlobalLog({
+      module: "system",
+      level: "success",
+      tag: "ENV",
+      message: `${label}（重启客户端后生效）`,
+    });
+    feedback.message.success(`${executablePath ? "已保存自定义 Python" : "已恢复自动适配"}，重启客户端后生效`);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "保存 Python 运行时失败";
+    feedback.message.error(msg);
+  } finally {
+    savingPython.value = false;
   }
 }
 
@@ -236,7 +315,7 @@ onMounted(() => {
                 <small>负责多版本交付与摄像机编号（监听 {{ localOrigin }}）</small>
               </div>
               <div class="runtime-right">
-                <span class="mono runtime-ver">
+                <span class="mono runtime-ver" :title="envInfo?.python_executable || ''">
                   Python {{ envInfo?.python_version || workspace.initialization?.python_version?.split(" ")[0] || "--" }}
                 </span>
                 <span class="state-badge" :class="pythonOnline ? 'is-ok' : 'is-off'">
@@ -244,6 +323,43 @@ onMounted(() => {
                   <XCircle v-else :size="12" />
                   <span>{{ pythonOnline ? "运行中" : "未连接" }}</span>
                 </span>
+              </div>
+            </div>
+
+            <div class="kv-row">
+              <div class="kv-label">
+                <span>Python 适配策略</span>
+                <small v-if="envInfo?.resolve_loaded_python">
+                  当前 Resolve 已加载 Python {{ envInfo.resolve_loaded_python.version }} · 放行所有 Python 3.x（不支持 Python 2）
+                </small>
+                <small v-else>
+                  放行所有 Python 3.x（不支持 Python 2）；默认自动匹配与 Resolve 兼容的版本，也可手动指定
+                </small>
+              </div>
+              <div class="path-controls">
+                <span v-if="pythonRestartNeeded" class="state-badge is-warn">
+                  <AlertTriangle :size="12" />
+                  <span>重启后生效</span>
+                </span>
+                <NSelect
+                  class="python-select"
+                  size="small"
+                  :value="selectedPythonValue"
+                  :options="pythonSelectOptions"
+                  :disabled="savingPython"
+                  @update:value="(val: string) => savePythonRuntime(val)"
+                />
+                <button
+                  v-if="envInfo?.python_mode === 'custom'"
+                  type="button"
+                  class="studio-btn studio-btn--ghost btn-compact"
+                  title="恢复自动适配"
+                  :disabled="savingPython"
+                  @click="savePythonRuntime('')"
+                >
+                  <RotateCcw :size="12" />
+                  <span>自动</span>
+                </button>
               </div>
             </div>
 
@@ -455,6 +571,10 @@ onMounted(() => {
   height: 26px;
   padding: 0 9px;
   font-size: 12px;
+}
+
+.python-select {
+  width: 280px;
 }
 
 .runtime-right {

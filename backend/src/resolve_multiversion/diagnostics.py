@@ -57,7 +57,7 @@ class DiagnosticsService:
         details: dict[str, Any]
         paths = discover_resolve_paths()
         python_version = sys.version.replace("\n", " ")
-        python_compatible = sys.version_info[:2] == (3, 11)
+        python_compatible = sys.version_info.major >= 3
         executable_candidates = [
             Path(os.environ["RESOLVE_INSTALL_DIR"]) / "Resolve.exe"
             if os.environ.get("RESOLVE_INSTALL_DIR")
@@ -142,7 +142,7 @@ class DiagnosticsService:
         details["library_loaded"] = context.connected and context.mode == BridgeMode.RESOLVE
         if context.mode == BridgeMode.RESOLVE:
             if not python_compatible:
-                errors.append("real Resolve delivery requires the verified Python 3.11 runtime")
+                errors.append("real Resolve delivery requires Python 3.x (Python 2 is not supported)")
             if not environment_details["module_exists"]:
                 errors.append("DaVinciResolveScript.py was not found")
             if not environment_details["library_exists"]:

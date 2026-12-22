@@ -3,6 +3,8 @@ from __future__ import annotations
 import copy
 import os
 import re
+import subprocess
+import sys
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -40,6 +42,61 @@ TRACK_ENABLEMENT_READBACK_DELAY_SECONDS = 0.1
 LEGACY_TASK_TIMELINE_BIN_NAME = "__RVM_TASK_TIMELINES__"
 
 
+_SAFE_PROBE_CACHE: dict[tuple[str, str], tuple[bool, str]] = {}
+
+
+def _probe_fusionscript_in_subprocess(lib_file: Path, api_dir: Path | None) -> tuple[bool, str]:
+    """Probe loading fusionscript.dll in an isolated child process so an ABI mismatch
+    between the current Python and Resolve's loaded Python never crashes the server."""
+    key = (os.path.normcase(os.path.abspath(sys.executable)), os.path.normcase(str(lib_file)))
+    cached = _SAFE_PROBE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    if os.name != "nt":
+        _SAFE_PROBE_CACHE[key] = (True, "")
+        return True, ""
+
+    env = os.environ.copy()
+    env["RESOLVE_SCRIPT_LIB"] = str(lib_file)
+    if api_dir is not None:
+        existing_pp = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = f"{api_dir}{os.pathsep}{existing_pp}" if existing_pp else str(api_dir)
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    code = (
+        "import DaVinciResolveScript as d; "
+        "r = d.scriptapp('Resolve'); "
+        "print('OK' if r is not None else 'NONE')"
+    )
+    try:
+        result = subprocess.run(
+            [sys.executable, "-u", "-c", code],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=6,
+            creationflags=creation_flags,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"探测脚本模块超时或失败：{exc}"
+
+    if result.returncode == 0:
+        _SAFE_PROBE_CACHE[key] = (True, "")
+        return True, ""
+
+    py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    err_detail = (result.stderr or result.stdout or f"exit_code={result.returncode}").strip()
+    msg = (
+        f"当前 Python {py_ver} 与运行中的 DaVinci Resolve 脚本运行时不兼容（exit={result.returncode}）。"
+        "请在「环境与设置」中切换匹配 Resolve 的 Python 3.x 运行时后重启。"
+    )
+    if err_detail and len(err_detail) < 220:
+        msg = f"{msg} ({err_detail})"
+    _SAFE_PROBE_CACHE[key] = (False, msg)
+    return False, msg
+
+
 class DaVinciResolveBridge(ResolveBridge):
     """Thin adapter; every unverified Resolve call remains isolated here."""
 
@@ -74,6 +131,10 @@ class DaVinciResolveBridge(ResolveBridge):
         if os.name == "nt" and not _running_resolve_install_dirs():
             raise ResolveBridgeError("无法连接 DaVinci Resolve，请确认 DaVinci Resolve 正在运行。")
         paths = discover_resolve_paths()
+        if paths.lib_file is not None:
+            ok, probe_err = _probe_fusionscript_in_subprocess(paths.lib_file, paths.api_dir)
+            if not ok:
+                raise ResolveBridgeError(probe_err)
         try:
             module = load_resolve_module(paths)
         except Exception as exc:
