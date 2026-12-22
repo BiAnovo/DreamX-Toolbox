@@ -208,10 +208,26 @@ async function isNodeServiceListening() {
   }
 }
 
+async function waitForNodeService(timeoutMs = 6_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await isNodeServiceListening()) return true;
+    if (nodeService && nodeService.exitCode !== null) return false;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return isNodeServiceListening();
+}
+
 async function ensureNodeService() {
-  if (await isNodeServiceListening()) return;
+  if (await isNodeServiceListening()) return true;
+  if (nodeService && nodeService.exitCode === null) {
+    return waitForNodeService();
+  }
   const entry = nodeServiceEntry();
-  if (!entry) return;
+  if (!entry) {
+    appendSidecarLog("Embedded Node audio-engine/server.mjs not found.\n");
+    return false;
+  }
   nodeService = spawn(process.execPath, [entry], {
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -222,9 +238,15 @@ async function ensureNodeService() {
       WORKBENCH_EXPOSE_CLIENT_TOKEN: "1",
     },
   });
+  nodeService.stdout?.on("data", () => {});
+  nodeService.stderr?.on("data", appendSidecarLog);
   nodeService.once("error", (error) => {
-    appendSidecarLog(`Unable to launch embedded Node service: ${error.message}`);
+    appendSidecarLog(`Unable to launch embedded Node service: ${error.message}\n`);
   });
+  nodeService.once("exit", () => {
+    nodeService = null;
+  });
+  return waitForNodeService();
 }
 
 function waitForBackend(url) {
@@ -350,6 +372,11 @@ ipcMain.handle("dreamx:pick-directory", async (_event, initialDir) => {
   return { cancelled: false, path: result.filePaths[0] };
 });
 
+ipcMain.handle("dreamx:ensure-node-service", async () => {
+  const ok = await ensureNodeService();
+  return { ok, port: NODE_SERVICE_PORT };
+});
+
 ipcMain.handle("dreamx:restart-backend", async () => {
   if (restartingBackend) {
     return { ok: false, error: "Python 服务正在重启中，请稍候" };
@@ -392,8 +419,10 @@ function devPreviewUrl() {
 
 app.whenReady().then(async () => {
   try {
-    void ensureNodeService();
-    const url = devPreviewUrl() || (await startBackend());
+    const [, url] = await Promise.all([
+      ensureNodeService().catch(() => false),
+      devPreviewUrl() ? Promise.resolve(devPreviewUrl()) : startBackend(),
+    ]);
     createWindow(url);
   } catch (error) {
     dialog.showErrorBox("DreamX Toolbox 无法启动", error instanceof Error ? error.message : String(error));

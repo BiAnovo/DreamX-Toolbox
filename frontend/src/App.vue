@@ -18,6 +18,23 @@ async function probeAudioEngine(): Promise<void> {
   try {
     const res = await checkRuntimeHealth();
     audioEngineOnline.value = Boolean(res?.ok);
+    if (audioEngineOnline.value) return;
+  } catch {
+    audioEngineOnline.value = false;
+  }
+
+  const desktopBridge = (
+    window as Window & {
+      dreamxDesktop?: { ensureNodeService?: () => Promise<{ ok: boolean }> };
+    }
+  ).dreamxDesktop;
+  if (!desktopBridge?.ensureNodeService) return;
+  try {
+    const ensured = await desktopBridge.ensureNodeService();
+    if (ensured?.ok) {
+      const retry = await checkRuntimeHealth();
+      audioEngineOnline.value = Boolean(retry?.ok);
+    }
   } catch {
     audioEngineOnline.value = false;
   }

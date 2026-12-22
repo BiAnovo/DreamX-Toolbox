@@ -18,8 +18,14 @@ const configuredRuntimeToken =
 let runtimeToken = configuredRuntimeToken
 let clientConfigPromise: Promise<void> | null = null
 
-async function ensureRuntimeToken() {
-  if (runtimeToken || clientConfigPromise || desktopApi) return clientConfigPromise
+async function ensureRuntimeToken(forceRefresh = false) {
+  if (desktopApi) return
+  if (forceRefresh) {
+    runtimeToken = configuredRuntimeToken
+    clientConfigPromise = null
+  }
+  if (runtimeToken) return
+  if (clientConfigPromise) return clientConfigPromise
 
   clientConfigPromise = fetch(`${runtimeBaseUrl}/api/runtime/client-config`)
     .then(async (response) => {
@@ -30,12 +36,15 @@ async function ensureRuntimeToken() {
       }
     })
     .catch(() => {})
+    .finally(() => {
+      clientConfigPromise = null
+    })
 
   return clientConfigPromise
 }
 
-async function createRuntimeHeaders(initHeaders?: HeadersInit, contentType?: string) {
-  await ensureRuntimeToken()
+async function createRuntimeHeaders(initHeaders?: HeadersInit, contentType?: string, forceRefresh = false) {
+  await ensureRuntimeToken(forceRefresh)
   const headers = new Headers(initHeaders)
   if (contentType) headers.set('Content-Type', contentType)
   if (runtimeToken) headers.set('X-Workbench-Runtime-Token', runtimeToken)
@@ -43,14 +52,20 @@ async function createRuntimeHeaders(initHeaders?: HeadersInit, contentType?: str
 }
 
 async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${runtimeBaseUrl}${path}`, {
-      ...init,
-      headers: await createRuntimeHeaders(init.headers, 'application/json'),
-    })
-  } catch (error) {
-    throw new Error(desktopApi ? '无法连接桌面运行时，请重新打开应用。' : '无法连接本地运行时，请确认 `npm run service` 已启动。')
+  const send = async (forceRefresh: boolean) => {
+    try {
+      return await fetch(`${runtimeBaseUrl}${path}`, {
+        ...init,
+        headers: await createRuntimeHeaders(init.headers, 'application/json', forceRefresh),
+      })
+    } catch {
+      throw new Error(desktopApi ? '无法连接桌面运行时，请重新打开应用。' : '无法连接本地运行时，请确认 `npm run service` 已启动。')
+    }
+  }
+
+  let response = await send(false)
+  if (response.status === 401 && !desktopApi) {
+    response = await send(true)
   }
 
   const payload = await response.json()
