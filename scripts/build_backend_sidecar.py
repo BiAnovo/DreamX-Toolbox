@@ -10,10 +10,20 @@ from pathlib import Path
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-try:
-    from scripts import package_project
-except ModuleNotFoundError:  # Direct execution: python scripts/build_backend_sidecar.py
-    import package_project  # type: ignore[no-redef]
+
+def _resolve_source_package(project_root: Path) -> Path:
+    toolbox_pkg = project_root / "backend" / "src" / "resolve_multiversion"
+    if toolbox_pkg.is_dir():
+        return toolbox_pkg
+    return project_root / "src" / "resolve_multiversion"
+
+
+def _validate_vue_web_assets(source_package: Path) -> None:
+    web_root = source_package / "web"
+    index_html = web_root / "index.html"
+    assets_dir = web_root / "assets"
+    if not index_html.is_file() or not assets_dir.is_dir() or not any(assets_dir.iterdir()):
+        raise RuntimeError(f"Built Vue web assets are missing under {web_root}; run `npm run build:frontend` first.")
 
 
 SIDECAR_NAME = "resolve-mv-sidecar"
@@ -186,7 +196,7 @@ def build_portable_sidecar(
     output_dir = output_dir.resolve()
     python_home = (python_home or _portable_python_home()).resolve()
     site_packages = (site_packages or _venv_site_packages()).resolve()
-    source_package = project_root / "src" / "resolve_multiversion"
+    source_package = _resolve_source_package(project_root)
 
     required_inputs = {
         "CPython executable": python_home / "python.exe",
@@ -219,7 +229,7 @@ def build_backend_sidecar(project_root: Path, output_dir: Path) -> Path:
     project_root = project_root.resolve()
     output_dir = output_dir.resolve()
     validate_build_runtime()
-    package_project.validate_vue_web_assets(project_root)
+    _validate_vue_web_assets(_resolve_source_package(project_root))
     output_dir.mkdir(parents=True, exist_ok=True)
     return build_portable_sidecar(project_root, output_dir)
 
