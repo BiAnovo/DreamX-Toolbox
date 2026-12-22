@@ -5,7 +5,6 @@ import {
   Cpu,
   Film,
   FolderOpen,
-  Keyboard,
   RefreshCw,
   RotateCcw,
   XCircle,
@@ -281,35 +280,6 @@ onMounted(() => {
             </div>
           </div>
         </section>
-
-        <!-- 3. Studio Gestures & Shortcuts -->
-        <section class="setting-card">
-          <div class="card-head">
-            <div class="card-head__title">
-              <Keyboard :size="15" class="card-icon" />
-              <strong>工作台高效手势</strong>
-            </div>
-          </div>
-
-          <div class="kv-rows">
-            <div class="kv-row">
-              <span class="shortcut-name">日夜双主题涟漪切换（暗黑工作室 / 极简浅色）</span>
-              <kbd class="mono">顶栏右上角日夜图标</kbd>
-            </div>
-            <div class="kv-row">
-              <span class="shortcut-name">多版本交付矩阵横向 / 跨行批量勾选</span>
-              <kbd class="mono">按住左键拖拽划选</kbd>
-            </div>
-            <div class="kv-row">
-              <span class="shortcut-name">多版本交付按 _ 后缀快速筛选时间线</span>
-              <kbd class="mono">点击搜索框自动浮现</kbd>
-            </div>
-            <div class="kv-row">
-              <span class="shortcut-name">全局跨模块日志台展开 / 调整高度</span>
-              <kbd class="mono">底部状态栏 · 拖动抽屉上沿</kbd>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   </div>
@@ -533,21 +503,6 @@ onMounted(() => {
   border: 1px solid var(--border-subtle);
   background: var(--bg-track);
   color: var(--text-muted);
-}
-
-.shortcut-name {
-  color: var(--text-secondary);
-  font-size: 12.5px;
-}
-
-kbd {
-  padding: 2px 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 5px;
-  background: var(--bg-track);
-  color: var(--text-secondary);
-  font-size: 11px;
-  white-space: nowrap;
 }
 
 .is-spin {
