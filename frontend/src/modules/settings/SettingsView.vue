@@ -8,9 +8,10 @@ import {
   RefreshCw,
   RotateCcw,
   Wrench,
+  X,
   XCircle,
 } from "@lucide/vue";
-import { NSelect } from "naive-ui";
+import { NModal, NSelect } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
 
 import { api } from "@/api/client";
@@ -81,7 +82,25 @@ const checking = ref(false);
 const savingDir = ref(false);
 const savingPython = ref(false);
 const repairingPython = ref(false);
+const repairModalOpen = ref(false);
 const pythonRestartNeeded = ref(false);
+
+const hasPythonMismatch = computed(() => {
+  const loaded = envInfo.value?.resolve_loaded_python?.version;
+  const current = envInfo.value?.python_version;
+  if (!loaded || !current) return false;
+  return !current.startsWith(`${loaded}.`);
+});
+
+function openRepairModal(): void {
+  if (repairingPython.value) return;
+  repairModalOpen.value = true;
+}
+
+function closeRepairModal(): void {
+  if (repairingPython.value) return;
+  repairModalOpen.value = false;
+}
 
 const localOrigin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8766";
 const pythonOnline = computed(() => Boolean(envInfo.value || workspace.ready || workspace.initialization?.connected));
@@ -221,7 +240,7 @@ async function savePythonRuntime(executablePath: string): Promise<void> {
   }
 }
 
-async function repairPythonService(): Promise<void> {
+async function confirmRepairPythonService(): Promise<void> {
   if (repairingPython.value) return;
   repairingPython.value = true;
   const desktopBridge = (window as Window & { dreamxDesktop?: DreamXDesktopBridge }).dreamxDesktop;
@@ -243,6 +262,7 @@ async function repairPythonService(): Promise<void> {
         const restarted = await desktopBridge.restartBackend();
         if (restarted.ok) {
           pythonRestartNeeded.value = false;
+          repairModalOpen.value = false;
           feedback.message.success("已重启 Python 服务并恢复连接");
           return;
         }
@@ -264,6 +284,7 @@ async function repairPythonService(): Promise<void> {
       const restarted = await desktopBridge.restartBackend();
       if (restarted.ok) {
         pythonRestartNeeded.value = false;
+        repairModalOpen.value = false;
         feedback.message.success("已自动切换并重启 Python 服务");
         return;
       }
@@ -271,6 +292,7 @@ async function repairPythonService(): Promise<void> {
     }
 
     await workspace.refresh({ rereadTimelines: false });
+    repairModalOpen.value = false;
 
     if (payload.environment.resolve_connected) {
       pythonRestartNeeded.value = payload.needs_restart;
@@ -415,9 +437,9 @@ onMounted(() => {
                 <button
                   type="button"
                   class="studio-btn studio-btn--subtle btn-compact"
-                  title="自动校准 Resolve 路径、Python 运行时并重建连接"
+                  title="查看修复步骤并修复 Python 与 Resolve 连接"
                   :disabled="repairingPython"
-                  @click="repairPythonService"
+                  @click="openRepairModal"
                 >
                   <RefreshCw v-if="repairingPython" :size="12" class="is-spin" />
                   <Wrench v-else :size="12" />
@@ -498,6 +520,100 @@ onMounted(() => {
         </section>
       </div>
     </div>
+
+    <!-- Python Repair Confirmation Modal -->
+    <NModal
+      :show="repairModalOpen"
+      :mask-closable="!repairingPython"
+      :close-on-esc="!repairingPython"
+      @update:show="(val: boolean) => { if (!val) closeRepairModal(); }"
+    >
+      <div class="repair-dialog" role="dialog" aria-modal="true" aria-labelledby="repair-dialog-title">
+        <div class="repair-dialog__head">
+          <div class="repair-dialog__title-group">
+            <Wrench :size="15" class="card-icon" />
+            <h3 id="repair-dialog-title">修复 Python 与 Resolve 连接</h3>
+          </div>
+          <button
+            type="button"
+            class="repair-dialog__close"
+            :disabled="repairingPython"
+            aria-label="关闭"
+            @click="closeRepairModal"
+          >
+            <X :size="14" />
+          </button>
+        </div>
+
+        <p class="repair-dialog__desc">
+          确认后将按以下步骤自动校准并重建连接，不会关闭或修改已打开的 DaVinci Resolve 工程。
+        </p>
+
+        <div class="repair-summary">
+          <div class="repair-summary__item">
+            <span class="repair-summary__k">当前 Python 后端</span>
+            <span class="repair-summary__v mono">
+              Python {{ envInfo?.python_version || "--" }}
+              <em class="repair-tag">{{ envInfo?.python_mode === "custom" ? "手动指定" : "自动适配" }}</em>
+            </span>
+          </div>
+          <div class="repair-summary__item">
+            <span class="repair-summary__k">Resolve 运行状态</span>
+            <span class="repair-summary__v mono">
+              <template v-if="envInfo?.resolve_loaded_python">
+                已加载 Python {{ envInfo.resolve_loaded_python.version }}
+                <em class="repair-tag" :class="hasPythonMismatch ? 'is-warn' : 'is-ok'">
+                  {{ hasPythonMismatch ? "版本不一致" : "已匹配" }}
+                </em>
+              </template>
+              <template v-else>
+                {{ envInfo?.resolve_connected ? `已连接 ${envInfo.resolve_version || ""}` : "未检测到运行中的 Resolve" }}
+              </template>
+            </span>
+          </div>
+        </div>
+
+        <ol class="repair-steps">
+          <li>
+            <strong>校准 Resolve 安装目录</strong>
+            <span>从运行中的 Resolve.exe 自动定位 fusionscript.dll，并修正失效的目录配置。</span>
+          </li>
+          <li>
+            <strong>校验 Python 3.x 运行时配置</strong>
+            <span>若手动指定的 Python 路径失效或为 Python 2，将自动切回 Python 3+ 自动适配模式。</span>
+          </li>
+          <li>
+            <strong>清空探测缓存并重新握手</strong>
+            <span>重置脚本环境缓存并重建与 DaVinci Resolve 工程的桥接连接。</span>
+          </li>
+          <li>
+            <strong>按需热重启本地 Python 服务</strong>
+            <span>若检测到版本不一致、服务无响应或刚切换了适配策略，将自动重启本地 Python 服务使其生效。</span>
+          </li>
+        </ol>
+
+        <div class="repair-dialog__foot">
+          <button
+            type="button"
+            class="studio-btn studio-btn--ghost"
+            :disabled="repairingPython"
+            @click="closeRepairModal"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="studio-btn studio-btn--cta"
+            :disabled="repairingPython"
+            @click="confirmRepairPythonService"
+          >
+            <RefreshCw v-if="repairingPython" :size="13" class="is-spin" />
+            <Wrench v-else :size="13" />
+            <span>{{ repairingPython ? "修复中…" : "确认修复" }}</span>
+          </button>
+        </div>
+      </div>
+    </NModal>
   </div>
 </template>
 
@@ -733,5 +849,173 @@ onMounted(() => {
   to {
     transform: rotate(360deg);
   }
+}
+
+.repair-dialog {
+  width: min(500px, calc(100vw - 32px));
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 48%);
+  overflow: hidden;
+}
+
+.repair-dialog__head {
+  display: flex;
+  height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.repair-dialog__title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.repair-dialog__title-group h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.repair-dialog__close {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.repair-dialog__close:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.repair-dialog__desc {
+  margin: 0;
+  padding: 12px 16px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.repair-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: var(--bg-track);
+}
+
+.repair-summary__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+}
+
+.repair-summary__k {
+  color: var(--text-muted);
+}
+
+.repair-summary__v {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+}
+
+.repair-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-style: normal;
+}
+
+.repair-tag.is-ok {
+  background: var(--tone-success-soft);
+  color: var(--tone-success);
+}
+
+.repair-tag.is-warn {
+  background: var(--tone-warning-soft);
+  color: var(--tone-warning);
+}
+
+.repair-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 14px 16px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: repair-step;
+}
+
+.repair-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 24px;
+  counter-increment: repair-step;
+}
+
+.repair-steps li::before {
+  content: counter(repair-step);
+  position: absolute;
+  top: 1px;
+  left: 0;
+  display: inline-flex;
+  width: 17px;
+  height: 17px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-track);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.repair-steps strong {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.repair-steps span {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.repair-dialog__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
 }
 </style>
