@@ -1,8 +1,36 @@
 <script setup lang="ts">
-import { AudioLines, CheckCircle2, Keyboard, RefreshCw, Server, XCircle } from "@lucide/vue";
-import { computed } from "vue";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  Film,
+  FolderOpen,
+  Keyboard,
+  RefreshCw,
+  RotateCcw,
+  XCircle,
+} from "@lucide/vue";
+import { computed, onMounted, ref } from "vue";
 
+import { api } from "@/api/client";
+import { useAppFeedback } from "@/composables/useAppFeedback";
+import { pushGlobalLog } from "@/shell/useGlobalLogs";
 import { useWorkspaceStore } from "@/stores/workspace";
+
+interface SystemEnvironment {
+  python_version: string;
+  python_executable: string;
+  resolve_mode: string;
+  resolve_connected: boolean;
+  resolve_version: string | null;
+  resolve_project: string | null;
+  resolve_install_dir: string | null;
+  resolve_custom_dir: string;
+  resolve_dll_found: boolean;
+  resolve_dll_path: string | null;
+  ffmpeg_available: boolean;
+  ffmpeg_path: string | null;
+}
 
 const props = defineProps<{
   audioEngineOnline: boolean;
@@ -13,131 +41,276 @@ const emit = defineEmits<{
 }>();
 
 const workspace = useWorkspaceStore();
-const resolveReady = computed(() => Boolean(workspace.ready || workspace.initialization?.connected));
+const feedback = useAppFeedback();
+
+const envInfo = ref<SystemEnvironment | null>(null);
+const checking = ref(false);
+const savingDir = ref(false);
+
 const localOrigin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8766";
+const pythonOnline = computed(() => Boolean(envInfo.value || workspace.ready || workspace.initialization?.connected));
+
+async function fetchEnvironment(): Promise<void> {
+  const res = await fetch("/api/system/environment");
+  if (!res.ok) throw new Error(`环境检测失败（HTTP ${res.status}）`);
+  envInfo.value = (await res.json()) as SystemEnvironment;
+}
 
 async function refreshAll(): Promise<void> {
+  if (checking.value) return;
+  checking.value = true;
   emit("recheck-audio");
   try {
-    await workspace.refresh({ rereadTimelines: false });
-  } catch {
-    // Diagnostics are surfaced on the card below.
+    await Promise.allSettled([
+      fetchEnvironment(),
+      workspace.refresh({ rereadTimelines: false }),
+    ]);
+    pushGlobalLog({
+      module: "system",
+      level: "info",
+      tag: "ENV",
+      message: `环境检测完成：Python ${envInfo.value?.python_version ?? "--"}，Node ${props.audioEngineOnline ? "在线" : "离线"}，fusionscript.dll ${envInfo.value?.resolve_dll_found ? "已找到" : "未检测到"}`,
+    });
+  } finally {
+    checking.value = false;
   }
 }
+
+async function saveResolveDir(dirPath: string): Promise<void> {
+  savingDir.value = true;
+  try {
+    const res = await fetch("/api/system/resolve-dir", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ resolve_install_dir: dirPath }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload?.detail || `保存失败（HTTP ${res.status}）`);
+    }
+    envInfo.value = payload as SystemEnvironment;
+    if (dirPath) {
+      const msg = envInfo.value.resolve_dll_found
+        ? `已保存 Resolve 目录并检测到 fusionscript.dll`
+        : `已保存目录，但未在该目录找到 fusionscript.dll`;
+      pushGlobalLog({
+        module: "system",
+        level: envInfo.value.resolve_dll_found ? "success" : "warn",
+        tag: "ENV",
+        message: `${msg}（${dirPath}）`,
+      });
+      if (envInfo.value.resolve_dll_found) {
+        feedback.message.success(msg);
+      } else {
+        feedback.message.warning(msg);
+      }
+    } else {
+      pushGlobalLog({ module: "system", level: "info", tag: "ENV", message: "已恢复 DaVinci Resolve 自动目录检测" });
+      feedback.message.success("已恢复自动检测");
+    }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "保存 Resolve 目录失败";
+    feedback.message.error(msg);
+  } finally {
+    savingDir.value = false;
+  }
+}
+
+async function pickResolveDirectory(): Promise<void> {
+  if (savingDir.value) return;
+  try {
+    const picked = await api.pickDirectory(envInfo.value?.resolve_install_dir ?? undefined);
+    if (picked.cancelled || !picked.path) return;
+    await saveResolveDir(picked.path);
+  } catch (error) {
+    feedback.message.error(error instanceof Error ? error.message : "打开目录选择器失败");
+  }
+}
+
+onMounted(() => {
+  void fetchEnvironment().catch(() => {});
+});
 </script>
 
 <template>
   <div class="settings-page">
-    <header class="settings-head">
-      <div>
-        <span class="settings-eyebrow">系统 / 运行环境</span>
-        <h2>环境与设置</h2>
-        <p>查看 DreamX Toolbox 内置的达芬奇与音频双本地引擎运行状态。</p>
+    <!-- 48px Module Header Bar (Aligned with Deliver / Audio / Camera) -->
+    <header class="module-bar">
+      <div class="module-bar__left">
+        <span class="module-bar__title">环境与设置</span>
+        <span class="module-bar__sub">运行环境自检与 DaVinci Resolve 路径配置</span>
       </div>
       <button
         type="button"
         class="studio-btn studio-btn--subtle"
-        :disabled="workspace.refreshing"
+        :disabled="checking || workspace.refreshing"
         @click="refreshAll"
       >
-        <RefreshCw :size="13" :class="{ 'is-spin': workspace.refreshing }" />
-        <span>刷新状态</span>
+        <RefreshCw :size="13" :class="{ 'is-spin': checking || workspace.refreshing }" />
+        <span>刷新检测</span>
       </button>
     </header>
 
-    <div class="settings-content">
-      <!-- Resolve Engine Card -->
-      <section class="service-card">
-        <div class="service-card__top">
-          <div class="service-card__title">
-            <Server :size="16" class="service-icon" />
-            <div>
-              <strong>DaVinci Resolve 引擎（交付 & 摄像机编号）</strong>
-              <p>{{ workspace.initialization?.project ?? "未检测到当前工程" }}</p>
+    <div class="settings-scroll">
+      <div class="settings-content">
+        <!-- 1. DaVinci Resolve Host Environment & Custom Path -->
+        <section class="setting-card">
+          <div class="card-head">
+            <div class="card-head__title">
+              <Film :size="15" class="card-icon" />
+              <strong>DaVinci Resolve 宿主环境</strong>
+            </div>
+            <span
+              class="state-badge"
+              :class="envInfo?.resolve_dll_found ? 'is-ok' : 'is-warn'"
+            >
+              <CheckCircle2 v-if="envInfo?.resolve_dll_found" :size="12" />
+              <AlertTriangle v-else :size="12" />
+              <span>{{ envInfo?.resolve_dll_found ? "已检测到 fusionscript.dll" : "未检测到 Resolve 安装目录" }}</span>
+            </span>
+          </div>
+
+          <div class="kv-rows">
+            <div class="kv-row">
+              <div class="kv-label">
+                <span>Resolve 安装目录</span>
+                <small>若安装在自定义盘符（如 D:\Davinci），请指定包含 fusionscript.dll 的目录</small>
+              </div>
+              <div class="path-controls">
+                <span
+                  class="path-box mono"
+                  :title="envInfo?.resolve_install_dir || '自动检测默认路径'"
+                >
+                  {{ envInfo?.resolve_install_dir || "未检测到（默认扫描 C:\\Program Files\\Blackmagic Design\\DaVinci Resolve）" }}
+                </span>
+                <button
+                  type="button"
+                  class="studio-btn studio-btn--subtle btn-compact"
+                  :disabled="savingDir"
+                  @click="pickResolveDirectory"
+                >
+                  <FolderOpen :size="12" />
+                  <span>选择目录</span>
+                </button>
+                <button
+                  v-if="envInfo?.resolve_custom_dir"
+                  type="button"
+                  class="studio-btn studio-btn--ghost btn-compact"
+                  title="恢复自动检测"
+                  :disabled="savingDir"
+                  @click="saveResolveDir('')"
+                >
+                  <RotateCcw :size="12" />
+                  <span>重置</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="kv-row">
+              <div class="kv-label">
+                <span>连接模式 / 工程</span>
+                <small>需在 DaVinci Resolve Studio 偏好设置中启用「本地外部脚本」</small>
+              </div>
+              <div class="kv-value mono">
+                <span>{{ workspace.initialization?.mode === "mock" ? "模拟模式" : workspace.initialization?.resolve_version || "未连接" }}</span>
+                <span class="kv-dot">·</span>
+                <span>{{ workspace.initialization?.project || "未检测到当前工程" }}</span>
+              </div>
             </div>
           </div>
-          <span class="state-badge" :class="resolveReady ? 'is-ok' : 'is-off'">
-            <CheckCircle2 v-if="resolveReady" :size="13" />
-            <XCircle v-else :size="13" />
-            <span>{{ workspace.initialization?.mode === "mock" ? "模拟模式运行中" : resolveReady ? "已连接 Resolve" : "未连接" }}</span>
-          </span>
-        </div>
+        </section>
 
-        <div class="service-kv-grid mono">
-          <div class="kv-cell">
-            <span>Python 运行时</span>
-            <strong>{{ workspace.initialization?.python_version?.split(" ")[0] ?? "—" }}</strong>
+        <!-- 2. Embedded Runtimes: Python & Node (+ Optional FFmpeg) -->
+        <section class="setting-card">
+          <div class="card-head">
+            <div class="card-head__title">
+              <Cpu :size="15" class="card-icon" />
+              <strong>本地运行时（Python &amp; Node）</strong>
+            </div>
+            <span class="card-head__note">打包客户端已内置运行时，用户免装 Python / Node</span>
           </div>
-          <div class="kv-cell">
-            <span>Resolve 版本</span>
-            <strong>{{ workspace.initialization?.resolve_version ?? "—" }}</strong>
-          </div>
-          <div class="kv-cell">
-            <span>本地端口</span>
-            <strong>{{ localOrigin }}</strong>
-          </div>
-        </div>
-      </section>
 
-      <!-- Audio Engine Card -->
-      <section class="service-card">
-        <div class="service-card__top">
-          <div class="service-card__title">
-            <AudioLines :size="16" class="service-icon" />
-            <div>
-              <strong>音频本地引擎（音频批量命名工作台）</strong>
-              <p>纯 Node.js 文件扫描、安全复制、音频试听与转码服务</p>
+          <div class="kv-rows">
+            <div class="kv-row">
+              <div class="kv-label">
+                <span>Python 服务</span>
+                <small>负责多版本交付与摄像机编号（监听 {{ localOrigin }}）</small>
+              </div>
+              <div class="runtime-right">
+                <span class="mono runtime-ver">
+                  Python {{ envInfo?.python_version || workspace.initialization?.python_version?.split(" ")[0] || "--" }}
+                </span>
+                <span class="state-badge" :class="pythonOnline ? 'is-ok' : 'is-off'">
+                  <CheckCircle2 v-if="pythonOnline" :size="12" />
+                  <XCircle v-else :size="12" />
+                  <span>{{ pythonOnline ? "运行中" : "未连接" }}</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="kv-row">
+              <div class="kv-label">
+                <span>Node 服务</span>
+                <small>负责音频目录扫描、试听流、指纹去重与安全复制导出（127.0.0.1:4317）</small>
+              </div>
+              <div class="runtime-right">
+                <span class="mono runtime-ver">Embedded Node</span>
+                <span class="state-badge" :class="props.audioEngineOnline ? 'is-ok' : 'is-off'">
+                  <CheckCircle2 v-if="props.audioEngineOnline" :size="12" />
+                  <XCircle v-else :size="12" />
+                  <span>{{ props.audioEngineOnline ? "运行中" : "未启动" }}</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="kv-row">
+              <div class="kv-label">
+                <span>FFmpeg（可选）</span>
+                <small>WAV / MP3 / FLAC / M4A 原生试听；仅 AIFF 格式转码试听需要 FFmpeg</small>
+              </div>
+              <div class="runtime-right">
+                <span v-if="envInfo?.ffmpeg_path" class="mono runtime-ver runtime-path" :title="envInfo.ffmpeg_path">
+                  {{ envInfo.ffmpeg_path }}
+                </span>
+                <span class="state-badge" :class="envInfo?.ffmpeg_available ? 'is-ok' : 'is-off'">
+                  <CheckCircle2 v-if="envInfo?.ffmpeg_available" :size="12" />
+                  <AlertTriangle v-else :size="12" />
+                  <span>{{ envInfo?.ffmpeg_available ? "已就绪" : "未安装（可选）" }}</span>
+                </span>
+              </div>
             </div>
           </div>
-          <span class="state-badge" :class="props.audioEngineOnline ? 'is-ok' : 'is-off'">
-            <CheckCircle2 v-if="props.audioEngineOnline" :size="13" />
-            <XCircle v-else :size="13" />
-            <span>{{ props.audioEngineOnline ? "运行中" : "未启动" }}</span>
-          </span>
-        </div>
+        </section>
 
-        <div class="service-kv-grid mono">
-          <div class="kv-cell">
-            <span>监听地址</span>
-            <strong>http://127.0.0.1:4317</strong>
-          </div>
-          <div class="kv-cell">
-            <span>支持格式</span>
-            <strong>WAV / MP3 / FLAC / AIFF / OGG / M4A</strong>
-          </div>
-          <div class="kv-cell">
-            <span>服务类型</span>
-            <strong>Embedded Node Runtime</strong>
-          </div>
-        </div>
-      </section>
-
-      <!-- Shortcuts Card -->
-      <section class="service-card">
-        <div class="service-card__top">
-          <div class="service-card__title">
-            <Keyboard :size="16" class="service-icon" />
-            <div>
-              <strong>工作台快捷键与高效手势</strong>
-              <p>全工具箱通用快捷方式</p>
+        <!-- 3. Studio Gestures & Shortcuts -->
+        <section class="setting-card">
+          <div class="card-head">
+            <div class="card-head__title">
+              <Keyboard :size="15" class="card-icon" />
+              <strong>工作台高效手势</strong>
             </div>
           </div>
-        </div>
-        <div class="shortcut-list">
-          <div class="shortcut-row">
-            <span>日夜双主题一键切换（暗黑工作室 / 极简浅色）</span>
-            <kbd class="mono">顶栏右上角日夜图标</kbd>
+
+          <div class="kv-rows">
+            <div class="kv-row">
+              <span class="shortcut-name">日夜双主题涟漪切换（暗黑工作室 / 极简浅色）</span>
+              <kbd class="mono">顶栏右上角日夜图标</kbd>
+            </div>
+            <div class="kv-row">
+              <span class="shortcut-name">多版本交付矩阵横向 / 跨行批量勾选</span>
+              <kbd class="mono">按住左键拖拽划选</kbd>
+            </div>
+            <div class="kv-row">
+              <span class="shortcut-name">多版本交付按 _ 后缀快速筛选时间线</span>
+              <kbd class="mono">点击搜索框自动浮现</kbd>
+            </div>
+            <div class="kv-row">
+              <span class="shortcut-name">全局跨模块日志台展开 / 调整高度</span>
+              <kbd class="mono">底部状态栏 · 拖动抽屉上沿</kbd>
+            </div>
           </div>
-          <div class="shortcut-row">
-            <span>多版本交付矩阵横向 / 跨行批量勾选</span>
-            <kbd class="mono">按住左键拖拽划选</kbd>
-          </div>
-          <div class="shortcut-row">
-            <span>多版本交付按 _ 后缀筛选时间线</span>
-            <kbd class="mono">点击搜索框自动浮现</kbd>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -148,169 +321,240 @@ async function refreshAll(): Promise<void> {
   flex: 1 1 auto;
   min-height: 0;
   flex-direction: column;
-  overflow: auto;
-  padding: 24px 32px 40px;
+  overflow: hidden;
+  background: var(--bg-canvas);
 }
 
-.settings-head {
+.module-bar {
   display: flex;
-  max-width: 860px;
-  width: 100%;
-  align-items: flex-start;
+  height: 48px;
+  flex: 0 0 48px;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 22px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
 }
 
-.settings-eyebrow {
-  color: var(--text-muted);
-  font-size: 11.5px;
+.module-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
-.settings-head h2 {
-  margin: 4px 0 6px;
+.module-bar__title {
   color: var(--text-primary);
-  font-size: 22px;
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.settings-head p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 12.5px;
+.module-bar__sub {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 36px;
 }
 
 .settings-content {
   display: flex;
-  max-width: 860px;
+  max-width: 880px;
   width: 100%;
   flex-direction: column;
   gap: 14px;
 }
 
-.service-card {
+.setting-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 20px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   background: var(--bg-elevated);
+  overflow: hidden;
 }
 
-.service-card__top {
+.card-head {
   display: flex;
+  min-height: 42px;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
-.service-card__title {
+.card-head__title {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
 }
 
-.service-icon {
+.card-icon {
   color: var(--accent);
 }
 
-.service-card__title strong {
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 600;
+.card-head__note {
+  color: var(--text-muted);
+  font-size: 11.5px;
 }
 
-.service-card__title p {
-  margin: 2px 0 0;
+.kv-rows {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+}
+
+.kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.kv-row:last-child {
+  border-bottom: 0;
+}
+
+.kv-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kv-label span {
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.kv-label small {
   color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.kv-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
   font-size: 12px;
+  white-space: nowrap;
+}
+
+.kv-dot {
+  color: var(--text-muted);
+}
+
+.path-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.path-box {
+  max-width: 300px;
+  overflow: hidden;
+  padding: 4px 9px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: var(--bg-track);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-compact {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.runtime-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.runtime-ver {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.runtime-path {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .state-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
-  border-radius: 99px;
+  padding: 2px 8px;
+  border-radius: 5px;
   font-size: 11.5px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .state-badge.is-ok {
   border: 1px solid var(--tone-success-border);
   background: var(--tone-success-soft);
-  color: #7ee7b8;
+  color: var(--tone-success);
+}
+
+.state-badge.is-warn {
+  border: 1px solid var(--tone-warning-border);
+  background: var(--tone-warning-soft);
+  color: var(--tone-warning);
 }
 
 .state-badge.is-off {
   border: 1px solid var(--border-subtle);
-  background: rgb(255 255 255 / 4%);
+  background: var(--bg-track);
   color: var(--text-muted);
 }
 
-.service-kv-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 8px;
-  background: var(--bg-surface);
-}
-
-.kv-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.kv-cell span {
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: 11px;
-}
-
-.kv-cell strong {
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.shortcut-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.shortcut-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--border-hairline);
+.shortcut-name {
   color: var(--text-secondary);
   font-size: 12.5px;
 }
 
-.shortcut-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.shortcut-row kbd {
+kbd {
   padding: 2px 8px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  background: var(--bg-track);
+  color: var(--text-secondary);
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .is-spin {
-  animation: set-spin 750ms linear infinite;
+  animation: settings-spin 800ms linear infinite;
 }
 
-@keyframes set-spin {
+@keyframes settings-spin {
   to {
     transform: rotate(360deg);
   }

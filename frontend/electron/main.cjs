@@ -10,10 +10,12 @@ const SIDECAR_NAME = "resolve-mv-sidecar.exe";
 const SIDECAR_BUILD_ID = "dreamx-toolbox-3.0.0";
 const STARTUP_TIMEOUT_MS = 30_000;
 const HEALTH_PATH = "/api/maintenance/status";
+const NODE_SERVICE_PORT = Number(process.env.WORKBENCH_RUNTIME_PORT || 4317);
 
 let mainWindow = null;
 let sidecar = null;
 let sidecarLog = [];
+let nodeService = null;
 
 function appendSidecarLog(chunk) {
   sidecarLog = `${sidecarLog}${chunk.toString("utf8")}`.slice(-8_000);
@@ -55,9 +57,23 @@ function sidecarCommand() {
   return { executable: legacyExecutable, args: [] };
 }
 
+function savedResolveInstallDir() {
+  try {
+    const appData = process.env.APPDATA || app.getPath("appData");
+    const settingsPath = path.join(appData, "DreamX-Toolbox", "settings.json");
+    if (!fs.existsSync(settingsPath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+    const dir = typeof parsed?.resolve_install_dir === "string" ? parsed.resolve_install_dir.trim() : "";
+    return dir || null;
+  } catch {
+    return null;
+  }
+}
+
 function resolveInstallDirectory(environment = process.env) {
   const configuredLibrary = environment.RESOLVE_SCRIPT_LIB;
   const candidates = [
+    savedResolveInstallDir(),
     configuredLibrary ? path.dirname(configuredLibrary) : null,
     environment.RESOLVE_INSTALL_DIR,
     "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve",
@@ -69,6 +85,41 @@ function resolveInstallDirectory(environment = process.env) {
     }
   }
   return null;
+}
+
+function nodeServiceEntry() {
+  const packagedPath = path.join(process.resourcesPath, "audio-engine", "server.mjs");
+  if (app.isPackaged && fs.existsSync(packagedPath)) return packagedPath;
+  const devPath = path.join(__dirname, "..", "..", "audio-engine", "server.mjs");
+  return fs.existsSync(devPath) ? devPath : null;
+}
+
+async function isNodeServiceListening() {
+  try {
+    const res = await fetch(`http://${HOST}:${NODE_SERVICE_PORT}/api/runtime/client-config`);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureNodeService() {
+  if (await isNodeServiceListening()) return;
+  const entry = nodeServiceEntry();
+  if (!entry) return;
+  nodeService = spawn(process.execPath, [entry], {
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: "1",
+      WORKBENCH_RUNTIME_PORT: String(NODE_SERVICE_PORT),
+      WORKBENCH_EXPOSE_CLIENT_TOKEN: "1",
+    },
+  });
+  nodeService.once("error", (error) => {
+    appendSidecarLog(`Unable to launch embedded Node service: ${error.message}`);
+  });
 }
 
 function waitForBackend(url) {
@@ -124,13 +175,18 @@ async function startBackend() {
   return url;
 }
 
-function stopBackend() {
-  if (!sidecar || sidecar.exitCode !== null) return;
-  const processId = sidecar.pid;
-  sidecar.kill();
+function stopChildProcess(child) {
+  if (!child || child.exitCode !== null) return;
+  const processId = child.pid;
+  child.kill();
   if (process.platform === "win32" && processId) {
     execFile("taskkill", ["/pid", String(processId), "/T", "/F"], { windowsHide: true }, () => {});
   }
+}
+
+function stopBackend() {
+  stopChildProcess(sidecar);
+  stopChildProcess(nodeService);
 }
 
 function createWindow(url) {
@@ -183,6 +239,7 @@ function devPreviewUrl() {
 
 app.whenReady().then(async () => {
   try {
+    void ensureNodeService();
     const url = devPreviewUrl() || (await startBackend());
     createWindow(url);
   } catch (error) {

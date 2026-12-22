@@ -78,6 +78,10 @@
       {
         "from": "release/backend/resolve-mv-sidecar",
         "to": "backend/resolve-mv-sidecar"
+      },
+      {
+        "from": "../audio-engine",
+        "to": "audio-engine"
       }
     ],
     "win": {

@@ -13,7 +13,7 @@ defineProps<{
   <div class="audio-wrapper">
     <div v-if="!engineOnline" class="audio-offline-bar" role="status">
       <AlertTriangle :size="14" aria-hidden="true" />
-      <span>音频本地引擎（127.0.0.1:4317）尚未连接，部分文件扫描与转码功能暂不可用。</span>
+      <span>Node 本地服务（127.0.0.1:4317）尚未连接，部分文件扫描与转码功能暂不可用。</span>
     </div>
     <div class="audio-module-scope">
       <WorkspaceHomeView :engine-online="engineOnline" />

@@ -252,14 +252,14 @@ onBeforeUnmount(() => {
       <div class="global-status-bar__left">
         <span class="engine-state">
           <span class="dot" :class="{ 'is-online': resolveOnline }" />
-          <span>{{ deliverWorkspace.initialization?.mode === "mock" ? "Resolve 模拟" : resolveOnline ? "Resolve 就绪" : "Resolve 未连接" }}</span>
+          <span>{{ deliverWorkspace.initialization?.mode === "mock" ? "Python · 模拟" : resolveOnline ? "Python · Resolve" : "Python 未连接" }}</span>
         </span>
 
         <span class="sep" aria-hidden="true">|</span>
 
         <span class="engine-state">
           <span class="dot" :class="{ 'is-online': props.audioEngineOnline }" />
-          <span>音频运行时 <span class="mono muted-port">4317</span></span>
+          <span>Node <span class="mono muted-port">4317</span></span>
         </span>
 
         <template v-if="latestEntry">

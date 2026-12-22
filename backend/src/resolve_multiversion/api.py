@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import shutil
+import sys
 import threading
 from io import BytesIO
 from pathlib import Path
@@ -795,6 +797,111 @@ def cancel_job(job_id: str):
         return state.jobs.cancel(job_id)
     except KeyError as exc:
         raise _not_found("job", job_id) from exc
+
+
+class ResolveDirUpdateRequest(BaseModel):
+    resolve_install_dir: str = ""
+
+
+def _toolbox_settings_path() -> Path:
+    appdata = os.environ.get("APPDATA") or str(Path.home())
+    return Path(appdata) / "DreamX-Toolbox" / "settings.json"
+
+
+def _read_toolbox_settings() -> dict[str, Any]:
+    path = _toolbox_settings_path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write_toolbox_settings(data: dict[str, Any]) -> None:
+    path = _toolbox_settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _detect_resolve_install(custom_dir: str | None) -> tuple[str | None, bool, str | None]:
+    candidates: list[str] = []
+    if custom_dir and custom_dir.strip():
+        candidates.append(custom_dir.strip())
+    configured_lib = os.environ.get("RESOLVE_SCRIPT_LIB", "").strip()
+    if configured_lib:
+        candidates.append(str(Path(configured_lib).parent))
+    configured_dir = os.environ.get("RESOLVE_INSTALL_DIR", "").strip()
+    if configured_dir:
+        candidates.append(configured_dir)
+    candidates.extend([
+        r"C:\Program Files\Blackmagic Design\DaVinci Resolve",
+        r"D:\Davinci",
+        r"D:\Program Files\Blackmagic Design\DaVinci Resolve",
+    ])
+    for candidate in candidates:
+        folder = Path(candidate)
+        dll = folder / "fusionscript.dll"
+        if dll.is_file():
+            return str(folder), True, str(dll)
+    fallback = custom_dir.strip() if custom_dir and custom_dir.strip() else None
+    return fallback, False, None
+
+
+def _build_environment_snapshot() -> dict[str, Any]:
+    saved = _read_toolbox_settings()
+    custom_dir = str(saved.get("resolve_install_dir") or "").strip()
+    detected_dir, dll_found, dll_path = _detect_resolve_install(custom_dir)
+    ffmpeg_path = shutil.which("ffmpeg")
+    diag = state.diagnostics.get()
+    return {
+        "python_version": sys.version.split()[0],
+        "python_executable": sys.executable,
+        "resolve_mode": diag.mode,
+        "resolve_connected": diag.connected,
+        "resolve_version": diag.resolve_version,
+        "resolve_project": diag.project,
+        "resolve_install_dir": detected_dir,
+        "resolve_custom_dir": custom_dir,
+        "resolve_dll_found": dll_found,
+        "resolve_dll_path": dll_path,
+        "ffmpeg_available": bool(ffmpeg_path),
+        "ffmpeg_path": ffmpeg_path,
+    }
+
+
+@app.get("/api/system/environment")
+def get_system_environment():
+    return _build_environment_snapshot()
+
+
+@app.post("/api/system/resolve-dir")
+def update_resolve_dir(request: ResolveDirUpdateRequest):
+    raw_dir = request.resolve_install_dir.strip()
+    if raw_dir and not Path(raw_dir).is_dir():
+        raise HTTPException(status_code=422, detail=f"所选目录不存在：{raw_dir}")
+
+    saved = _read_toolbox_settings()
+    if raw_dir:
+        saved["resolve_install_dir"] = raw_dir
+        os.environ["RESOLVE_INSTALL_DIR"] = raw_dir
+        dll = Path(raw_dir) / "fusionscript.dll"
+        if dll.is_file():
+            os.environ["RESOLVE_SCRIPT_LIB"] = str(dll)
+    else:
+        saved.pop("resolve_install_dir", None)
+        os.environ.pop("RESOLVE_INSTALL_DIR", None)
+        os.environ.pop("RESOLVE_SCRIPT_LIB", None)
+    _write_toolbox_settings(saved)
+
+    if not state.jobs.is_busy() and not state.batches.is_busy():
+        try:
+            state.refresh_bridge()
+        except Exception:
+            pass
+
+    return _build_environment_snapshot()
 
 
 @app.post("/api/camera/preview")

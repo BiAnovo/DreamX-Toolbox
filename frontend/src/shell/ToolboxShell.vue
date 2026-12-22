@@ -69,22 +69,21 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
         <button
           type="button"
           class="engine-pill"
-          :title="resolveOnline ? 'Resolve 引擎已就绪（点击查看详情）' : 'Resolve 引擎未连接'"
+          :title="resolveOnline ? 'Python 服务已就绪（点击查看环境设置）' : 'Python 服务未连接'"
           @click="emit('update:activeRoute', 'settings')"
         >
           <span class="engine-dot" :class="{ 'is-online': resolveOnline }" />
-          <span>{{ workspace.initialization?.mode === "mock" ? "模拟引擎" : resolveOnline ? "Resolve 就绪" : "本地应用" }}</span>
+          <span>{{ workspace.initialization?.mode === "mock" ? "Python · 模拟" : resolveOnline ? "Python · Resolve" : "Python" }}</span>
         </button>
 
         <button
-          v-if="audioEngineOnline"
           type="button"
           class="engine-pill"
-          title="音频本地运行时在线（127.0.0.1:4317）"
+          :title="audioEngineOnline ? 'Node 本地服务在线（127.0.0.1:4317）' : 'Node 本地服务未启动'"
           @click="emit('update:activeRoute', 'settings')"
         >
-          <span class="engine-dot is-online" />
-          <span>音频引擎</span>
+          <span class="engine-dot" :class="{ 'is-online': audioEngineOnline }" />
+          <span>Node</span>
         </button>
 
         <span class="titlebar-divider" aria-hidden="true" />
