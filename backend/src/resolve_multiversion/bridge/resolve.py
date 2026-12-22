@@ -16,7 +16,7 @@ from ..edit_page_controls import (
 )
 from ..models import BridgeMode, BridgeSnapshot, ResolveContext
 from ..models import TimelineSummary, TrackInfo
-from ..resolve_paths import discover_resolve_paths, load_resolve_module
+from ..resolve_paths import _running_resolve_install_dirs, discover_resolve_paths, load_resolve_module
 from ..startup_diagnostics import record_fusionscript_initialization_failure
 from ..render_contract import (
     RenderContractError,
@@ -71,6 +71,8 @@ class DaVinciResolveBridge(ResolveBridge):
 
     @staticmethod
     def _connect():
+        if os.name == "nt" and not _running_resolve_install_dirs():
+            raise ResolveBridgeError("无法连接 DaVinci Resolve，请确认 DaVinci Resolve 正在运行。")
         paths = discover_resolve_paths()
         try:
             module = load_resolve_module(paths)
