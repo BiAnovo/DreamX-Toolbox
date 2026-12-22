@@ -836,6 +836,7 @@ def _detect_resolve_install(custom_dir: str | None) -> tuple[str | None, bool, s
     if configured_dir:
         candidates.append(configured_dir)
     candidates.extend([
+        r"C:\Tools\DaVinci Resolve",
         r"C:\Program Files\Blackmagic Design\DaVinci Resolve",
         r"D:\Davinci",
         r"D:\Program Files\Blackmagic Design\DaVinci Resolve",

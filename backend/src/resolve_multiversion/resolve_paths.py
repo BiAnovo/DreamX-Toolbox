@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import struct
 import subprocess
@@ -79,10 +80,24 @@ def _running_resolve_install_dirs() -> list[Path]:
     return directories
 
 
+def _saved_resolve_install_dir() -> Path | None:
+    appdata = os.environ.get("APPDATA") or str(Path.home())
+    settings_file = Path(appdata) / "DreamX-Toolbox" / "settings.json"
+    if not settings_file.is_file():
+        return None
+    try:
+        data = json.loads(settings_file.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    raw = str(data.get("resolve_install_dir") or "").strip() if isinstance(data, dict) else ""
+    return Path(raw) if raw else None
+
+
 def discover_resolve_paths() -> ResolvePaths:
     api_env = _as_path(os.environ.get("RESOLVE_SCRIPT_API"))
     lib_env = _as_path(os.environ.get("RESOLVE_SCRIPT_LIB"))
     install_env = _as_path(os.environ.get("RESOLVE_INSTALL_DIR"))
+    saved_dir = _saved_resolve_install_dir()
 
     api_candidates = [
         api_env,
@@ -103,7 +118,9 @@ def discover_resolve_paths() -> ResolvePaths:
     lib_candidates = [
         lib_env,
         install_env,
+        saved_dir,
         *_running_resolve_install_dirs(),
+        Path(r"C:\Tools\DaVinci Resolve"),
         Path(r"D:\Davinci"),
         Path(r"C:\Program Files\Blackmagic Design\DaVinci Resolve\fusionscript.dll"),
         Path(r"C:\Program Files\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting\Modules\fusionscript.dll"),
