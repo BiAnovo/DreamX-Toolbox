@@ -2,6 +2,7 @@
 import { ChevronDown, ChevronUp, Download, RefreshCw, Trash2 } from "@lucide/vue";
 import { computed, onBeforeUnmount, ref } from "vue";
 
+import { useI18n } from "@/i18n";
 import { useWorkspaceStore as useAudioWorkspaceStore } from "@/modules/audio/stores/workspace";
 import {
   type GlobalLogModule,
@@ -19,6 +20,7 @@ const props = defineProps<{
 const deliverWorkspace = useWorkspaceStore();
 const audioWorkspace = useAudioWorkspaceStore();
 const { entries, clearAll } = useGlobalLogs();
+const { bi } = useI18n();
 
 type FilterId = "all" | GlobalLogModule | "issues";
 
@@ -50,20 +52,20 @@ const filteredEntries = computed<UnifiedLogEntry[]>(() => {
 
 const latestEntry = computed(() => entries.value[0] ?? null);
 
-const moduleLabelMap: Record<GlobalLogModule, string> = {
-  deliver: "交付",
-  audio: "音频",
-  camera: "机位",
-  system: "系统",
-};
+const moduleLabelMap = computed<Record<GlobalLogModule, string>>(() => ({
+  deliver: bi("交付", "Deliver"),
+  audio: bi("音频", "Audio"),
+  camera: bi("机位", "Cam"),
+  system: bi("系统", "Sys"),
+}));
 
-const filterTabs: Array<{ id: FilterId; label: string }> = [
-  { id: "all", label: "全部" },
-  { id: "deliver", label: "多版本交付" },
-  { id: "audio", label: "音频命名" },
-  { id: "camera", label: "摄像机编号" },
-  { id: "issues", label: "异常" },
-];
+const filterTabs = computed<Array<{ id: FilterId; label: string }>>(() => [
+  { id: "all", label: bi("全部", "All") },
+  { id: "deliver", label: bi("多版本交付", "Deliver") },
+  { id: "audio", label: bi("音频命名", "Audio") },
+  { id: "camera", label: bi("摄像机编号", "Camera #") },
+  { id: "issues", label: bi("异常", "Issues") },
+]);
 
 function formatTime(timestamp: number): string {
   if (!timestamp || Number.isNaN(timestamp)) return "--:--:--";
@@ -119,7 +121,7 @@ function exportUnifiedLogs(): void {
     .reverse()
     .map((entry) => {
       const code = entry.code ? ` [${entry.code}]` : "";
-      return `[${formatTime(entry.timestamp)}] [${moduleLabelMap[entry.module]}] [${entry.tag}]${code} ${entry.message}`;
+      return `[${formatTime(entry.timestamp)}] [${moduleLabelMap.value[entry.module]}] [${entry.tag}]${code} ${entry.message}`;
     });
   const blob = new Blob([lines.join("\n") || "暂无日志记录"], {
     type: "text/plain;charset=utf-8",
@@ -159,8 +161,8 @@ onBeforeUnmount(() => {
 
       <div class="global-drawer__head">
         <div class="global-drawer__head-left">
-          <span class="global-drawer__title">全局日志</span>
-          <div class="filter-tabs" role="tablist" aria-label="日志模块筛选">
+          <span class="global-drawer__title">{{ bi("全局日志", "Global Logs") }}</span>
+          <div class="filter-tabs" role="tablist" :aria-label="bi('日志模块筛选', 'Log module filter')">
             <button
               v-for="tab in filterTabs"
               :key="tab.id"
@@ -187,37 +189,37 @@ onBeforeUnmount(() => {
             v-if="props.activeRoute === 'audio' || activeFilter === 'audio' || activeFilter === 'all'"
             type="button"
             class="console-btn"
-            title="执行音频运行时自检"
+            :title="bi('执行音频运行时自检', 'Run audio runtime diagnostics')"
             @click="runDiagnostics"
           >
             <RefreshCw :size="12" />
-            <span>自检</span>
+            <span>{{ bi("自检", "Check") }}</span>
           </button>
           <button
             type="button"
             class="console-btn"
             :disabled="!filteredEntries.length"
-            title="导出当前日志"
+            :title="bi('导出当前日志', 'Export visible logs')"
             @click="exportUnifiedLogs"
           >
             <Download :size="12" />
-            <span>导出</span>
+            <span>{{ bi("导出", "Export") }}</span>
           </button>
           <button
             type="button"
             class="console-btn"
             :disabled="!filteredEntries.length"
-            title="清空日志"
+            :title="bi('清空日志', 'Clear logs')"
             @click="handleClear"
           >
             <Trash2 :size="12" />
-            <span>清空</span>
+            <span>{{ bi("清空", "Clear") }}</span>
           </button>
           <button
             type="button"
             class="console-btn console-btn--icon"
-            title="收起日志台"
-            aria-label="收起日志台"
+            :title="bi('收起日志台', 'Collapse console')"
+            :aria-label="bi('收起日志台', 'Collapse console')"
             @click="drawerOpen = false"
           >
             <ChevronDown :size="14" />
@@ -227,7 +229,7 @@ onBeforeUnmount(() => {
 
       <div class="global-drawer__list">
         <div v-if="!filteredEntries.length" class="global-drawer__empty">
-          当前筛选条件下暂无运行日志。
+          {{ bi("当前筛选条件下暂无运行日志。", "No logs for the selected filter.") }}
         </div>
         <div
           v-for="entry in filteredEntries"
@@ -252,7 +254,7 @@ onBeforeUnmount(() => {
       <div class="global-status-bar__left">
         <span class="engine-state">
           <span class="dot" :class="{ 'is-online': resolveOnline }" />
-          <span>{{ deliverWorkspace.initialization?.mode === "mock" ? "Python · 模拟" : resolveOnline ? "Python · Resolve" : "Python 未连接" }}</span>
+          <span>{{ deliverWorkspace.initialization?.mode === "mock" ? bi("Python · 模拟", "Python · Mock") : resolveOnline ? "Python · Resolve" : bi("Python 未连接", "Python Offline") }}</span>
         </span>
 
         <span class="sep" aria-hidden="true">|</span>
@@ -285,7 +287,7 @@ onBeforeUnmount(() => {
           class="bar-trigger bar-trigger--warn"
           @click="activeFilter = 'issues'; drawerOpen = true"
         >
-          异常 <strong class="mono">{{ issueCount }}</strong>
+          {{ bi("异常", "Issues") }} <strong class="mono">{{ issueCount }}</strong>
         </button>
 
         <button
@@ -294,7 +296,7 @@ onBeforeUnmount(() => {
           :class="{ 'is-open': drawerOpen }"
           @click="toggleDrawer"
         >
-          <span>运行日志</span>
+          <span>{{ bi("运行日志", "Console") }}</span>
           <span class="mono count-num">({{ entries.length }})</span>
           <ChevronUp :size="12" class="chevron" :class="{ 'is-rotated': drawerOpen }" />
         </button>

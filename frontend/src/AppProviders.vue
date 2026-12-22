@@ -6,21 +6,25 @@ import {
   NMessageProvider,
   NNotificationProvider,
   darkTheme,
+  dateEnUS,
   dateZhCN,
+  enUS,
   zhCN,
 } from "naive-ui";
 
+import { useI18n } from "@/i18n";
 import { useTheme } from "@/shell/useTheme";
 import { naiveLightThemeOverrides, naiveThemeOverrides } from "./styles/naive-theme";
 
 const { isDark } = useTheme();
+const { isEn } = useI18n();
 </script>
 
 <template>
   <NConfigProvider
     abstract
-    :locale="zhCN"
-    :date-locale="dateZhCN"
+    :locale="isEn ? enUS : zhCN"
+    :date-locale="isEn ? dateEnUS : dateZhCN"
     :theme="isDark ? darkTheme : null"
     :theme-overrides="isDark ? naiveThemeOverrides : naiveLightThemeOverrides"
     :inline-theme-disabled="true"

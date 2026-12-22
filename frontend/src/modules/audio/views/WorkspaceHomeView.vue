@@ -13,6 +13,7 @@ import {
   X,
 } from '@lucide/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from '@/i18n'
 import ThemedSelect from '../components/ThemedSelect.vue'
 import { errorCodeCatalog, errorCodeModules } from '../services/errorCodes'
 import { resolveOriginalNameField, sanitizeConnectorInput } from '../services/workspacePrototype'
@@ -33,6 +34,7 @@ withDefaults(defineProps<{
 })
 
 const workspaceStore = useWorkspaceStore()
+const { bi } = useI18n()
 
 /* --------------------------------------------------------------------------
    Derived State
@@ -522,7 +524,11 @@ function getInputWidthCh(text: string) {
    Import & Drag-and-Drop Handlers (100% Preserved)
    -------------------------------------------------------------------------- */
 async function openFolderPicker() {
-  if (window.workbenchDesktop && !workspaceStore.modalState.moveOriginalsToBackup) {
+  const hasDesktopPicker = Boolean(
+    window.workbenchDesktop
+    || (window as Window & { dreamxDesktop?: { pickDirectory?: unknown } }).dreamxDesktop?.pickDirectory,
+  )
+  if (hasDesktopPicker && !workspaceStore.modalState.moveOriginalsToBackup) {
     await workspaceStore.importFromLocalDirectory(importScope.value)
     return
   }
@@ -689,7 +695,7 @@ onUnmounted(() => {
     <!-- 1. Clean 48px Module Header Bar (Aligned with Deliver StatusHeader) -->
     <header class="module-bar">
       <div class="module-bar-left">
-        <span class="module-title">音频批量命名</span>
+        <span class="module-title">{{ bi('音频批量命名', 'Audio Batch Rename') }}</span>
         <span
           class="status-pill"
           :class="{ 'is-danger': processedConflictCount > 0 }"
@@ -708,7 +714,7 @@ onUnmounted(() => {
           @click="workspaceStore.openImportModal()"
         >
           <Upload :size="14" aria-hidden="true" />
-          导入素材
+          {{ bi('导入素材', 'Import') }}
         </button>
         <button
           id="executeBtn"
@@ -717,7 +723,7 @@ onUnmounted(() => {
           :disabled="isBusy || !workspaceStore.summary.processed.length"
           @click="workspaceStore.openExecuteModal()"
         >
-          导出 ({{ workspaceStore.summary.processed.length }})
+          {{ bi('导出', 'Export') }} ({{ workspaceStore.summary.processed.length }})
         </button>
       </div>
     </header>
@@ -754,7 +760,7 @@ onUnmounted(() => {
     <section class="rule-ribbon" id="ruleSection">
       <div class="ribbon-row">
         <div class="ribbon-group">
-          <span class="ribbon-label">预设</span>
+          <span class="ribbon-label">{{ bi('预设', 'Preset') }}</span>
 
           <ThemedSelect
             trigger-id="presetSelect"
@@ -773,7 +779,7 @@ onUnmounted(() => {
             :disabled="!workspaceStore.activePresetDirty"
             @click="workspaceStore.saveActivePreset()"
           >
-            保存<span v-if="workspaceStore.activePresetDirty" class="dirty-dot" />
+            {{ bi('保存', 'Save') }}<span v-if="workspaceStore.activePresetDirty" class="dirty-dot" />
           </button>
 
           <button
@@ -797,7 +803,7 @@ onUnmounted(() => {
             :disabled="isBusy"
             @click="workspaceStore.openCalibrationModal()"
           >
-            词条校准
+            {{ bi('词条校准', 'Calibration') }}
             <span v-if="workspaceStore.ruleCalibrations.length" class="mono muted-count">
               ({{ workspaceStore.ruleCalibrations.length }})
             </span>
@@ -806,16 +812,16 @@ onUnmounted(() => {
 
         <div class="ribbon-telemetry mono">
           <span class="telemetry-item">
-            时长 <strong id="summaryTotalDuration">{{ workspaceStore.formatDuration(workspaceStore.summary.totalDuration) }}</strong>
+            {{ bi('时长', 'Dur') }} <strong id="summaryTotalDuration">{{ workspaceStore.formatDuration(workspaceStore.summary.totalDuration) }}</strong>
           </span>
           <span class="telemetry-item">
-            体积 <strong id="summaryTotalSize">{{ workspaceStore.formatBytes(workspaceStore.summary.totalSize) }}</strong>
+            {{ bi('体积', 'Size') }} <strong id="summaryTotalSize">{{ workspaceStore.formatBytes(workspaceStore.summary.totalSize) }}</strong>
           </span>
           <span
             class="telemetry-item"
             :class="processedConflictCount > 0 ? 'is-warn' : 'is-good'"
           >
-            合规 <strong id="summaryComplianceRate">{{ workspaceStore.complianceRate }}</strong>
+            {{ bi('合规', 'Valid') }} <strong id="summaryComplianceRate">{{ workspaceStore.complianceRate }}</strong>
           </span>
         </div>
       </div>
@@ -824,7 +830,7 @@ onUnmounted(() => {
       <div class="formula-stage">
         <div class="formula-hero-bar">
           <div class="formula-hero-preview" title="按当前命名公式实时生成的输出示例">
-            <span class="live-preview-tag">输出预览</span>
+            <span class="live-preview-tag">{{ bi('输出预览', 'Preview') }}</span>
             <span class="live-preview-tokens">
               <template v-for="part in workspaceStore.previewNameParts" :key="part.key">
                 <span v-if="part.type === 'separator'" class="tok-sep">{{ part.value }}</span>
@@ -841,7 +847,7 @@ onUnmounted(() => {
             :disabled="isBusy || !workspaceStore.checkedPendingItems.length"
             @click="workspaceStore.applySelectedPending()"
           >
-            应用到结果 ({{ workspaceStore.checkedPendingItems.length }})
+            {{ bi('应用到结果', 'Apply to Preview') }} ({{ workspaceStore.checkedPendingItems.length }})
             <ArrowRight :size="13" aria-hidden="true" />
           </button>
         </div>
@@ -892,7 +898,7 @@ onUnmounted(() => {
             @click="toggleAddSegMenu($event)"
           >
             <Plus :size="12" aria-hidden="true" />
-            添加片段
+            {{ bi('添加片段', 'Add Segment') }}
           </button>
         </div>
       </div>
@@ -923,7 +929,7 @@ onUnmounted(() => {
               <Check v-if="pendingToggleAllState.on" :size="11" :stroke-width="2.8" />
               <span v-else-if="pendingToggleAllState.partial" class="check-dash" />
             </button>
-            <span class="pool-title">待处理素材</span>
+            <span class="pool-title">{{ bi('待处理素材', 'Pending Clips') }}</span>
             <span class="pool-count">{{ workspaceStore.summary.pending.length }}</span>
           </div>
 
@@ -933,8 +939,8 @@ onUnmounted(() => {
               <input
                 v-model="pendingSearchQuery"
                 type="text"
-                placeholder="筛选文件名 / 分类..."
-                aria-label="筛选待处理素材"
+                :placeholder="bi('筛选文件名 / 分类...', 'Filter filename / tag...')"
+                :aria-label="bi('筛选待处理素材', 'Filter pending clips')"
               >
             </div>
             <button
@@ -944,7 +950,7 @@ onUnmounted(() => {
               :disabled="isBusy || !workspaceStore.pendingItems.length"
               @click="workspaceStore.clearPendingItems()"
             >
-              清空
+              {{ bi('清空', 'Clear') }}
             </button>
           </div>
         </div>
@@ -957,15 +963,15 @@ onUnmounted(() => {
             <div class="empty-canvas-icon">
               <Upload :size="18" :stroke-width="1.75" />
             </div>
-            <div class="empty-canvas-title">拖拽音频文件夹到这里</div>
-            <div class="empty-canvas-desc">支持 WAV / FLAC / MP3 / AIFF / M4A，自动保留相对路径</div>
+            <div class="empty-canvas-title">{{ bi('拖拽音频文件夹到这里', 'Drop an audio folder here') }}</div>
+            <div class="empty-canvas-desc">{{ bi('支持 WAV / FLAC / MP3 / AIFF / M4A，自动保留相对路径', 'Supports WAV / FLAC / MP3 / AIFF / M4A with relative paths preserved') }}</div>
             <div class="empty-canvas-action">
               <button
                 type="button"
                 class="btn btn-subtle btn-sm"
                 @click="workspaceStore.openImportModal()"
               >
-                选择文件夹
+                {{ bi('选择文件夹', 'Choose Folder') }}
               </button>
             </div>
           </div>
@@ -1075,7 +1081,7 @@ onUnmounted(() => {
               <Check v-if="processedToggleAllState.on" :size="11" :stroke-width="2.8" />
               <span v-else-if="processedToggleAllState.partial" class="check-dash" />
             </button>
-            <span class="pool-title">命名结果预览</span>
+            <span class="pool-title">{{ bi('命名结果预览', 'Renamed Preview') }}</span>
             <span class="pool-count">{{ workspaceStore.summary.processed.length }}</span>
 
             <button
@@ -1084,7 +1090,7 @@ onUnmounted(() => {
               :class="{ 'is-active': !workspaceStore.activeSummaryFilter }"
               @click="workspaceStore.activeSummaryFilter && workspaceStore.toggleSummaryFilter(workspaceStore.activeSummaryFilter)"
             >
-              全部
+              {{ bi('全部', 'All') }}
             </button>
             <button
               v-if="processedConflictCount > 0 || workspaceStore.activeSummaryFilter === 'cf'"
@@ -1093,7 +1099,7 @@ onUnmounted(() => {
               :class="{ 'is-active': workspaceStore.activeSummaryFilter === 'cf' }"
               @click="workspaceStore.toggleSummaryFilter('cf')"
             >
-              冲突 ({{ processedConflictCount }})
+              {{ bi('冲突', 'Conflicts') }} ({{ processedConflictCount }})
             </button>
           </div>
 
@@ -1106,7 +1112,7 @@ onUnmounted(() => {
               @click="workspaceStore.returnSelectedProcessed()"
             >
               <ArrowLeft :size="13" aria-hidden="true" />
-              退回待处理
+              {{ bi('退回待处理', 'Move Back') }}
             </button>
           </div>
         </div>
@@ -1116,8 +1122,8 @@ onUnmounted(() => {
             <div class="empty-canvas-icon">
               <AudioLines :size="18" :stroke-width="1.75" />
             </div>
-            <div class="empty-canvas-title">暂无命名结果</div>
-            <div class="empty-canvas-desc">勾选左侧待处理素材后，点击上方「应用到结果」生成预览</div>
+            <div class="empty-canvas-title">{{ bi('暂无命名结果', 'No renamed items yet') }}</div>
+            <div class="empty-canvas-desc">{{ bi('勾选左侧待处理素材后，点击上方「应用到结果」生成预览', 'Select clips on the left and click "Apply to Preview" above') }}</div>
             <div class="empty-canvas-action" aria-hidden="true" />
           </div>
 

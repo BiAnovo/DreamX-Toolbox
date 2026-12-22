@@ -18,6 +18,7 @@ import hydraulicXIcon from "@/assets/brand/DreamX-icon-hydraulic-x.svg";
 import wordmarkDark from "@/assets/brand/DreamX-wordmark-dark.svg";
 import wordmarkLight from "@/assets/brand/DreamX-wordmark-light.svg";
 import GlobalConsoleBar from "@/shell/GlobalConsoleBar.vue";
+import { useI18n } from "@/i18n";
 import { useTheme } from "@/shell/useTheme";
 import { useWorkspaceStore } from "@/stores/workspace";
 
@@ -34,29 +35,32 @@ const emit = defineEmits<{
 
 const workspace = useWorkspaceStore();
 const { isDark, toggleTheme } = useTheme();
+const { isEn, bi, toggleLocale } = useI18n();
 const sidebarCollapsed = ref(false);
 const isElectronTitlebarOverlay =
   typeof navigator !== "undefined" && /\bElectron\b/i.test(navigator.userAgent);
 
-const navItems: Array<{
-  id: ToolboxRouteId;
-  label: string;
-  subtitle: string;
-  icon: "deliver" | "audio" | "camera";
-}> = [
-  { id: "deliver", label: "多版本交付", subtitle: "Resolve 矩阵批量出片", icon: "deliver" },
-  { id: "audio", label: "音频批量命名", subtitle: "音频导入分类与重命名", icon: "audio" },
-  { id: "camera", label: "摄像机编号", subtitle: "媒体池 Camera # 批写入", icon: "camera" },
-];
+const navItems = computed<
+  Array<{
+    id: ToolboxRouteId;
+    label: string;
+    subtitle: string;
+    icon: "deliver" | "audio" | "camera";
+  }>
+>(() => [
+  { id: "deliver", label: bi("多版本交付", "Multi-Version Deliver"), subtitle: bi("Resolve 矩阵批量出片", "Batch Deliver Matrix"), icon: "deliver" },
+  { id: "audio", label: bi("音频批量命名", "Audio Batch Rename"), subtitle: bi("音频导入分类与重命名", "Classify & Rename Audio"), icon: "audio" },
+  { id: "camera", label: bi("摄像机编号", "Camera #"), subtitle: bi("媒体池 Camera # 批写入", "Batch Tag Media Pool"), icon: "camera" },
+]);
 
-const routeTitles: Record<ToolboxRouteId, string> = {
-  deliver: "多版本交付",
-  audio: "音频批量命名",
-  camera: "摄像机编号",
-  settings: "环境与设置",
-};
+const routeTitles = computed<Record<ToolboxRouteId, string>>(() => ({
+  deliver: bi("多版本交付", "Multi-Version Deliver"),
+  audio: bi("音频批量命名", "Audio Batch Rename"),
+  camera: bi("摄像机编号", "Camera #"),
+  settings: bi("环境与设置", "Settings"),
+}));
 
-const currentTitle = computed(() => routeTitles[props.activeRoute]);
+const currentTitle = computed(() => routeTitles.value[props.activeRoute]);
 const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initialization?.connected));
 </script>
 
@@ -75,17 +79,17 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
         <button
           type="button"
           class="engine-pill"
-          :title="resolveOnline ? 'Python 服务已就绪（点击查看环境设置）' : 'Python 服务未连接'"
+          :title="resolveOnline ? bi('Python 服务已就绪（点击查看环境设置）', 'Python runtime ready (click to open Settings)') : bi('Python 服务未连接', 'Python runtime offline')"
           @click="emit('update:activeRoute', 'settings')"
         >
           <span class="engine-dot" :class="{ 'is-online': resolveOnline }" />
-          <span>{{ workspace.initialization?.mode === "mock" ? "Python · 模拟" : resolveOnline ? "Python · Resolve" : "Python" }}</span>
+          <span>{{ workspace.initialization?.mode === "mock" ? bi("Python · 模拟", "Python · Mock") : resolveOnline ? "Python · Resolve" : "Python" }}</span>
         </button>
 
         <button
           type="button"
           class="engine-pill"
-          :title="audioEngineOnline ? 'Node 本地服务在线（127.0.0.1:4317）' : 'Node 本地服务未启动'"
+          :title="audioEngineOnline ? bi('Node 本地服务在线（127.0.0.1:4317）', 'Node local service online (127.0.0.1:4317)') : bi('Node 本地服务未启动', 'Node local service offline')"
           @click="emit('update:activeRoute', 'settings')"
         >
           <span class="engine-dot" :class="{ 'is-online': audioEngineOnline }" />
@@ -98,15 +102,29 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
           <template #trigger>
             <button
               type="button"
+              class="lang-toggle-btn mono"
+              :aria-label="bi('切换为英文界面', 'Switch to Chinese')"
+              @click="toggleLocale"
+            >
+              {{ isEn ? "中" : "EN" }}
+            </button>
+          </template>
+          {{ isEn ? "切换为简体中文" : "Switch to English" }}
+        </NTooltip>
+
+        <NTooltip placement="bottom">
+          <template #trigger>
+            <button
+              type="button"
               class="theme-toggle-btn"
-              :aria-label="isDark ? '切换为浅色主题' : '切换为暗黑主题'"
+              :aria-label="isDark ? bi('切换为浅色主题', 'Switch to light theme') : bi('切换为暗黑主题', 'Switch to dark theme')"
               @click="toggleTheme($event)"
             >
               <Sun v-if="isDark" :size="15" />
               <Moon v-else :size="15" />
             </button>
           </template>
-          {{ isDark ? "切换为日间浅色主题" : "切换为夜间暗黑主题" }}
+          {{ isDark ? bi("切换为日间浅色主题", "Switch to light mode") : bi("切换为夜间暗黑主题", "Switch to dark mode") }}
         </NTooltip>
       </div>
     </header>
@@ -133,20 +151,20 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
         </div>
 
         <div class="sidebar-section-head">
-          <span v-if="!sidebarCollapsed">工作区</span>
+          <span v-if="!sidebarCollapsed">{{ bi("工作区", "Workspace") }}</span>
           <NTooltip placement="right">
             <template #trigger>
               <button
                 type="button"
                 class="sidebar-collapse-btn"
-                :aria-label="sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'"
+                :aria-label="sidebarCollapsed ? bi('展开侧边栏', 'Expand sidebar') : bi('折叠侧边栏', 'Collapse sidebar')"
                 @click="sidebarCollapsed = !sidebarCollapsed"
               >
                 <PanelLeftOpen v-if="sidebarCollapsed" :size="15" />
                 <PanelLeftClose v-else :size="15" />
               </button>
             </template>
-            {{ sidebarCollapsed ? "展开侧边栏" : "收起侧边栏" }}
+            {{ sidebarCollapsed ? bi("展开侧边栏", "Expand sidebar") : bi("收起侧边栏", "Collapse sidebar") }}
           </NTooltip>
         </div>
 
@@ -188,15 +206,15 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
                 <span class="nav-item__icon" aria-hidden="true">
                   <Settings2 :size="16" />
                 </span>
-                <span v-if="!sidebarCollapsed" class="nav-item__label">环境与设置</span>
+                <span v-if="!sidebarCollapsed" class="nav-item__label">{{ bi("环境与设置", "Settings") }}</span>
               </button>
             </template>
-            环境与设置
+            {{ bi("环境与设置", "Settings") }}
           </NTooltip>
 
           <div v-if="!sidebarCollapsed" class="sidebar-meta">
-            <span>本地客户端</span>
-            <span class="mono">v3.0.0</span>
+            <span>{{ bi("本地客户端", "Desktop App") }}</span>
+            <span class="mono">v2.0.0</span>
           </div>
         </div>
       </aside>
@@ -311,6 +329,29 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
 .engine-dot.is-online {
   background: var(--tone-success);
   box-shadow: 0 0 8px rgb(62 207 142 / 48%);
+}
+
+.lang-toggle-btn {
+  display: inline-flex;
+  min-width: 28px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.lang-toggle-btn:hover {
+  border-color: var(--border-hairline);
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .theme-toggle-btn {

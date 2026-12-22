@@ -20,6 +20,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 
 import type { AudioRoleMapping, DeliveryEntry, TimelineSummary } from "@/api/types";
 import { useAppFeedback } from "@/composables/useAppFeedback";
+import { useI18n } from "@/i18n";
 import { validateBasename } from "@/domain/filenames";
 import { displayTrackExpression, trackExpressionForStore } from "@/domain/track-expression";
 import { deliveryCode, deliveryName, deliveryShortName, orderDeliveryDisplayIds } from "@/domain/versions";
@@ -36,6 +37,7 @@ const workspace = useWorkspaceStore();
 const profiles = useProfileStore();
 const delivery = useDeliveryStore();
 const feedback = useAppFeedback();
+const { bi } = useI18n();
 
 const showInternal = ref(false);
 const timelineScope = ref<"all" | "delivery" | "attention">("all");
@@ -411,20 +413,25 @@ function statusText(row: TimelineSummary): string {
 }
 
 function statusTooltip(row: TimelineSummary): string {
-  if (row.is_internal) return "内部临时时间线（不可导出）";
-  const trackCounts = `${row.audio_track_count ?? 0} 音轨 · ${row.subtitle_track_count ?? subtitleTracks(row).length} 字幕轨`;
+  if (row.is_internal) return bi("内部临时时间线（不可导出）", "Internal temp timeline (not exportable)");
+  const trackCounts = bi(
+    `${row.audio_track_count ?? 0} 音轨 · ${row.subtitle_track_count ?? subtitleTracks(row).length} 字幕轨`,
+    `${row.audio_track_count ?? 0} audio · ${row.subtitle_track_count ?? subtitleTracks(row).length} subtitle`,
+  );
   const missing: string[] = [];
   if (isRoleMissing(row, "dia")) missing.push("DIA");
   if (isRoleMissing(row, "bgm")) missing.push("BGM");
   if (missing.length > 0) {
-    const prefix = isVersionEligible(row, FINAL_VERSION) ? "仅成片可导" : "待映射音轨";
-    return `${prefix} · 未映射 ${missing.join(" / ")}（${trackCounts}）`;
+    const prefix = isVersionEligible(row, FINAL_VERSION)
+      ? bi("仅成片可导", "Final cut only")
+      : bi("待映射音轨", "Unmapped audio");
+    return `${prefix} · ${bi("未映射", "Missing")} ${missing.join(" / ")} (${trackCounts})`;
   }
   if (row.compliant) {
-    return `全规格就绪（${trackCounts}）`;
+    return `${bi("全规格就绪", "All specs ready")} (${trackCounts})`;
   }
   const detail = timelineIssueText(row);
-  return detail ? `轨道异常 · ${detail}` : `轨道异常（${trackCounts}）`;
+  return detail ? `${bi("轨道异常", "Track error")} · ${detail}` : `${bi("轨道异常", "Track error")} (${trackCounts})`;
 }
 
 function subtitleTracks(row: TimelineSummary) {
@@ -694,7 +701,7 @@ function openBulkTrackFromSelection(): void {
             :class="{ 'is-active': timelineScope === 'all' }"
             @click="timelineScope = 'all'"
           >
-            全部 <span class="mono">{{ visibleBaseTimelines.length }}</span>
+            {{ bi("全部", "All") }} <span class="mono">{{ visibleBaseTimelines.length }}</span>
           </button>
           <button
             type="button"
@@ -702,7 +709,7 @@ function openBulkTrackFromSelection(): void {
             :class="{ 'is-active': timelineScope === 'delivery' }"
             @click="timelineScope = 'delivery'"
           >
-            仅编号成片
+            {{ bi("仅编号成片", "Numbered Only") }}
           </button>
           <button
             type="button"
@@ -710,7 +717,7 @@ function openBulkTrackFromSelection(): void {
             :class="{ 'is-active': timelineScope === 'attention' }"
             @click="timelineScope = 'attention'"
           >
-            待处理 <span v-if="attentionCount > 0" class="seg-warn mono">{{ attentionCount }}</span>
+            {{ bi("待处理", "Needs Setup") }} <span v-if="attentionCount > 0" class="seg-warn mono">{{ attentionCount }}</span>
           </button>
         </div>
 
@@ -748,7 +755,7 @@ function openBulkTrackFromSelection(): void {
                 v-model="timelineSearch"
                 type="text"
                 class="search-combo__input"
-                :placeholder="selectedSuffixFields.length > 0 ? '继续筛选…' : '搜索时间线、交付名或 _后缀…'"
+                :placeholder="selectedSuffixFields.length > 0 ? bi('继续筛选…', 'Filter more…') : bi('搜索时间线、交付名或 _后缀…', 'Search timelines, filename, or _suffix…')"
                 aria-label="搜索时间线或按后缀筛选"
                 @focus="suffixPopoverOpen = true"
                 @keydown="handleSearchKeydown"
@@ -830,8 +837,8 @@ function openBulkTrackFromSelection(): void {
         </NTooltip>
 
         <span class="selection-summary">
-          已选 <strong class="mono">{{ selectedTimelineCount }}</strong> 条 ·
-          <strong class="mono">{{ selectedJobCount }}</strong> 个交付作业
+          {{ bi("已选", "Selected") }} <strong class="mono">{{ selectedTimelineCount }}</strong> {{ bi("条 ·", "timelines ·") }}
+          <strong class="mono">{{ selectedJobCount }}</strong> {{ bi("个交付作业", "jobs") }}
         </span>
       </div>
 
@@ -844,7 +851,7 @@ function openBulkTrackFromSelection(): void {
           @click="applyBulkRoleMappings(pendingRoleRows)"
         >
           <Tags :size="13" />
-          <span>应用待命名音轨 ({{ pendingRoleRows.length }})</span>
+          <span>{{ bi(`应用待命名音轨 (${pendingRoleRows.length})`, `Apply Audio Tags (${pendingRoleRows.length})`) }}</span>
         </button>
 
         <NPopover
@@ -855,7 +862,7 @@ function openBulkTrackFromSelection(): void {
           <template #trigger>
             <button type="button" class="studio-btn studio-btn--ghost" :disabled="locked">
               <Scissors :size="13" />
-              <span>去后缀</span>
+              <span>{{ bi("去后缀", "Strip Suffix") }}</span>
             </button>
           </template>
           <div class="mini-popover">
@@ -895,7 +902,7 @@ function openBulkTrackFromSelection(): void {
           @click="toggleAllMatrix"
         >
           <CheckCheck :size="13" />
-          <span>{{ allMatrixSelected ? "取消全选" : "全选矩阵" }}</span>
+          <span>{{ allMatrixSelected ? bi("取消全选", "Unselect All") : bi("全选矩阵", "Select All") }}</span>
         </button>
 
         <button
@@ -906,7 +913,7 @@ function openBulkTrackFromSelection(): void {
           @click="clearAllJobs"
         >
           <Eraser :size="13" />
-          <span>清空</span>
+          <span>{{ bi("清空", "Clear") }}</span>
         </button>
       </div>
     </div>
@@ -927,9 +934,9 @@ function openBulkTrackFromSelection(): void {
             <Check v-if="allFilteredRowsChecked" :size="11" :stroke-width="3" />
           </button>
         </div>
-        <div>时间线</div>
-        <div>交付文件名</div>
-        <div>音轨与字幕映射（点击原地修改）</div>
+        <div>{{ bi("时间线", "Timeline") }}</div>
+        <div>{{ bi("交付文件名", "Output Basename") }}</div>
+        <div>{{ bi("音轨与字幕映射（点击原地修改）", "Audio & Subtitle Tracks (Click to Edit)") }}</div>
         <div class="version-matrix-head">
           <NTooltip placement="top">
             <template #trigger>

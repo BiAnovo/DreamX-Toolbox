@@ -1,6 +1,6 @@
 {
   "name": "dreamx-toolbox-frontend",
-  "version": "3.0.0",
+  "version": "2.0.0",
   "author": "\u6c88\u58a8\u5c18",
   "private": true,
   "type": "module",
@@ -30,27 +30,25 @@
     "package:windows": "npm run build:frontend && npm run build:backend && electron-builder --win nsis --x64 --publish never",
     "check": "npm run generate:api && npm run lint && npm run test && npm run build"
   },
-  "dependencies": {
-    "@lucide/vue": "1.28.0",
-    "naive-ui": "2.44.1",
-    "pinia": "4.0.2",
-    "vue": "3.5.40"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",
     "@eslint/js": "10.0.1",
+    "@lucide/vue": "1.28.0",
     "@playwright/test": "1.62.1",
     "@types/node": "26.1.2",
     "@vitejs/plugin-vue": "6.0.8",
     "@vitest/coverage-v8": "4.1.10",
     "@vue/test-utils": "2.2.7",
-    "eslint": "10.8.0",
-    "eslint-plugin-vue": "10.10.0",
     "electron": "38.4.0",
     "electron-builder": "26.0.12",
+    "eslint": "10.8.0",
+    "eslint-plugin-vue": "10.10.0",
     "globals": "17.8.0",
     "jsdom": "30.0.1",
+    "naive-ui": "2.44.1",
     "openapi-typescript": "7.13.0",
+    "pinia": "4.0.2",
     "postcss-html": "1.8.1",
     "sass": "1.102.0",
     "stylelint": "17.14.1",
@@ -59,6 +57,7 @@
     "typescript-eslint": "8.65.0",
     "vite": "8.2.0",
     "vitest": "4.1.10",
+    "vue": "3.5.40",
     "vue-tsc": "3.3.9"
   },
   "overrides": {
@@ -68,6 +67,8 @@
   "build": {
     "appId": "com.dreamx.toolbox",
     "productName": "DreamX Toolbox",
+    "compression": "maximum",
+    "electronLanguages": ["zh-CN", "en-US"],
     "asar": true,
     "electronDist": "node_modules/electron/dist",
     "files": [

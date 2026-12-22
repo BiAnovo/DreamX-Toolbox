@@ -12,6 +12,7 @@ import TimelineMatrix from "@/components/TimelineMatrix.vue";
 import { useAppFeedback } from "@/composables/useAppFeedback";
 import { useBatchPolling } from "@/composables/useBatchPolling";
 import { localizeUserMessage } from "@/domain/log-localization";
+import { useI18n } from "@/i18n";
 import { useBatchStore } from "@/stores/batch";
 import { useDeliveryStore } from "@/stores/delivery";
 import { useProfileStore } from "@/stores/profiles";
@@ -23,6 +24,7 @@ const delivery = useDeliveryStore();
 const batch = useBatchStore();
 const polling = useBatchPolling();
 const feedback = useAppFeedback();
+const { bi } = useI18n();
 
 const loading = ref(true);
 const initializing = ref(false);
@@ -59,11 +61,11 @@ const canResumePolling = computed(() =>
 
 const syncMenuOptions = computed(() => [
   {
-    label: "刷新时间线与预设",
+    label: bi("刷新时间线与预设", "Refresh Timelines & Presets"),
     key: "refresh",
   },
   {
-    label: "完全重连并重新初始化工作台",
+    label: bi("完全重连并重新初始化工作台", "Reconnect & Reinitialize Workbench"),
     key: "reinitialize",
   },
 ]);
@@ -334,11 +336,11 @@ async function retryFailed(): Promise<void> {
             type="button"
             class="studio-btn studio-btn--ghost split-sync__main"
             :disabled="workspace.refreshing || initializing || delivery.createLocked"
-            title="同步 Resolve 工程、时间线与渲染预设"
+            :title="bi('同步 Resolve 工程、时间线与渲染预设', 'Sync Resolve project, timelines & render presets')"
             @click="refreshProject"
           >
             <RefreshCw :size="13" :class="{ 'is-spin': workspace.refreshing || initializing }" />
-            <span>同步 Resolve</span>
+            <span>{{ bi("同步 Resolve", "Sync Resolve") }}</span>
           </button>
           <NDropdown
             trigger="click"
@@ -385,7 +387,7 @@ async function retryFailed(): Promise<void> {
           @click="exportDelivery"
         >
           <Play :size="13" fill="currentColor" />
-          <span>导出</span>
+          <span>{{ bi("导出", "Export") }}</span>
           <span class="cta-badge mono">{{ visibleSelectedCount }}</span>
         </button>
       </template>

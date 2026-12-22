@@ -137,10 +137,22 @@ export const api = {
   createProfile: (payload: DeliveryProfileCreate) => requestJson<DeliveryProfile>("/api/delivery-profiles", { method: "POST", body: jsonBody(payload) }),
   updateProfile: (id: string, payload: DeliveryProfileUpdate) => requestJson<DeliveryProfile>(`/api/delivery-profiles/${encodeURIComponent(id)}`, { method: "PUT", body: jsonBody(payload) }),
   deleteProfile: (id: string) => requestJson<DeliveryProfile>(`/api/delivery-profiles/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  pickDirectory: (initialDirectory?: string) => requestJson<DirectoryPickResult>("/api/directories/pick", {
-    method: "POST",
-    body: jsonBody(initialDirectory ? { initial_directory: initialDirectory } : {}),
-  }),
+  pickDirectory: async (initialDirectory?: string): Promise<DirectoryPickResult> => {
+    const desktopBridge = (
+      window as Window & {
+        dreamxDesktop?: {
+          pickDirectory?: (initialDir?: string) => Promise<{ cancelled: boolean; path: string | null }>;
+        };
+      }
+    ).dreamxDesktop;
+    if (desktopBridge?.pickDirectory) {
+      return desktopBridge.pickDirectory(initialDirectory);
+    }
+    return requestJson<DirectoryPickResult>("/api/directories/pick", {
+      method: "POST",
+      body: jsonBody(initialDirectory ? { initial_directory: initialDirectory } : {}),
+    });
+  },
   openDirectory: (path: string) => requestJson<DirectoryOpenResult>("/api/directories/open", {
     method: "POST",
     body: jsonBody({ path }),

@@ -16,6 +16,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { api } from "@/api/client";
 import type { DeliveryEntry, DeliveryProfile, VersionContract } from "@/api/types";
 import { useAppFeedback } from "@/composables/useAppFeedback";
+import { useI18n } from "@/i18n";
 import { localizeUserMessage } from "@/domain/log-localization";
 import { deliveryName, deliveryShortName, orderDeliveryDisplayIds } from "@/domain/versions";
 import { useDeliveryStore } from "@/stores/delivery";
@@ -26,6 +27,7 @@ const profiles = useProfileStore();
 const workspace = useWorkspaceStore();
 const delivery = useDeliveryStore();
 const feedback = useAppFeedback();
+const { bi } = useI18n();
 
 const drawerOpen = ref(false);
 const editingId = ref<string | null>(null);
@@ -671,7 +673,7 @@ async function save(): Promise<void> {
   <section class="spec-ribbon" aria-label="交付方案">
     <div class="spec-ribbon__row1">
       <div class="spec-ribbon__left">
-        <span class="ribbon-label">方案</span>
+        <span class="ribbon-label">{{ bi("方案", "Profile") }}</span>
 
         <div class="profile-select-wrap">
           <NSelect
@@ -679,8 +681,8 @@ async function save(): Promise<void> {
             :value="profiles.selected?.id ?? null"
             :options="profileOptions"
             :disabled="interactionLocked || profiles.loading"
-            placeholder="选择交付方案"
-            aria-label="选择交付方案"
+            :placeholder="bi('选择交付方案', 'Select profile')"
+            :aria-label="bi('选择交付方案', 'Select profile')"
             @update:value="selectProfile"
           />
         </div>
@@ -710,9 +712,9 @@ async function save(): Promise<void> {
           >
             <FolderOpen :size="13" aria-hidden="true" />
             <span class="root-path-btn__text mono">
-              {{ currentRootDisplay || "选择输出母目录…" }}
+              {{ currentRootDisplay || bi("选择输出母目录…", "Select output folder…") }}
             </span>
-            <span class="root-path-btn__action">选择目录</span>
+            <span class="root-path-btn__action">{{ bi("选择目录", "Browse") }}</span>
           </button>
           <NTooltip v-if="currentRootDisplay">
             <template #trigger>
@@ -738,7 +740,7 @@ async function save(): Promise<void> {
           @click="openDrawer()"
         >
           <Pencil :size="13" />
-          <span>编辑规格与目录</span>
+          <span>{{ bi("编辑规格与目录", "Edit Specs & Paths") }}</span>
         </button>
       </div>
     </div>
@@ -772,7 +774,7 @@ async function save(): Promise<void> {
         @click="openDrawer(null, true)"
       >
         <Plus :size="12" />
-        <span>添加规格</span>
+        <span>{{ bi("添加规格", "Add Spec") }}</span>
       </button>
     </div>
 

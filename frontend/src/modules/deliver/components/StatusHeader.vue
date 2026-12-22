@@ -3,9 +3,11 @@ import { AlertTriangle, CircleAlert } from "@lucide/vue";
 import { computed } from "vue";
 
 import { localizeUserMessage } from "@/domain/log-localization";
+import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/workspace";
 
 const workspace = useWorkspaceStore();
+const { bi } = useI18n();
 
 const initializationErrorMessages = computed(() => {
   const messages = workspace.error
@@ -27,14 +29,14 @@ const initializationWarnings = computed(() =>
 );
 
 const isConnected = computed(() => Boolean(workspace.initialization?.connected || workspace.ready));
-const projectLabel = computed(() => workspace.initialization?.project ?? "未检测到当前工程");
+const projectLabel = computed(() => workspace.initialization?.project ?? bi("未检测到当前工程", "No active project"));
 </script>
 
 <template>
   <header class="module-bar-shell">
     <div class="module-bar">
       <div class="module-bar__left">
-        <span class="module-bar__title">多版本交付</span>
+        <span class="module-bar__title">{{ bi("多版本交付", "Multi-Version Deliver") }}</span>
         <span
           class="project-pill"
           :class="{ 'is-offline': !isConnected }"
@@ -54,12 +56,12 @@ const projectLabel = computed(() => workspace.initialization?.project ?? "未检
 
     <div v-if="initializationBlocked" class="topbar-notice topbar-notice--error" role="alert">
       <CircleAlert :size="14" aria-hidden="true" />
-      <strong>初始化受阻：</strong>
+      <strong>{{ bi("初始化受阻：", "Initialization Blocked: ") }}</strong>
       <span>{{ initializationErrorMessages.join("；") }}</span>
     </div>
     <div v-else-if="initializationWarnings" class="topbar-notice topbar-notice--warning" role="status">
       <AlertTriangle :size="14" aria-hidden="true" />
-      <strong>环境提醒：</strong>
+      <strong>{{ bi("环境提醒：", "Notice: ") }}</strong>
       <span>{{ initializationWarnings }}</span>
     </div>
   </header>

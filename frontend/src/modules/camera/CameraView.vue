@@ -4,6 +4,7 @@ import { NCheckbox, NSelect } from "naive-ui";
 import { computed, onMounted, reactive, ref } from "vue";
 
 import { useAppFeedback } from "@/composables/useAppFeedback";
+import { useI18n } from "@/i18n";
 import { pushGlobalLog } from "@/shell/useGlobalLogs";
 
 interface CameraClipItem {
@@ -35,6 +36,7 @@ interface CameraScanResult {
 }
 
 const feedback = useAppFeedback();
+const { bi } = useI18n();
 const loading = ref(false);
 const applying = ref(false);
 const result = ref<CameraScanResult | null>(null);
@@ -49,10 +51,10 @@ const config = reactive({
   save_project: true,
 });
 
-const scopeOptions = [
-  { label: "整个媒体池根目录", value: "root" },
-  { label: "当前选中媒体池文件夹", value: "current" },
-];
+const scopeOptions = computed(() => [
+  { label: bi("整个媒体池根目录", "Entire Media Pool Root"), value: "root" },
+  { label: bi("当前选中媒体池文件夹", "Current Media Pool Bin"), value: "current" },
+]);
 
 const filteredItems = computed(() => {
   const items = result.value?.items ?? [];
@@ -65,15 +67,15 @@ const filteredItems = computed(() => {
   return items;
 });
 
-const statusLabelMap: Record<CameraClipItem["status"], string> = {
-  will_change: "待写入",
-  changed: "已写入",
-  unchanged: "已正确",
-  unmatched: "未匹配",
-  audio_skipped: "忽略音频",
-  duplicate: "路径重复",
-  failed: "失败",
-};
+const statusLabelMap = computed<Record<CameraClipItem["status"], string>>(() => ({
+  will_change: bi("待写入", "Pending"),
+  changed: bi("已写入", "Updated"),
+  unchanged: bi("已正确", "Matched"),
+  unmatched: bi("未匹配", "Unmatched"),
+  audio_skipped: bi("忽略音频", "Audio"),
+  duplicate: bi("路径重复", "Duplicate"),
+  failed: bi("失败", "Failed"),
+}));
 
 async function requestCamera(endpoint: "/api/camera/preview" | "/api/camera/apply"): Promise<CameraScanResult> {
   const res = await fetch(endpoint, {
@@ -148,7 +150,7 @@ onMounted(() => {
     <!-- Module Action Header (48px — Aligned with Deliver & Audio) -->
     <header class="module-head">
       <div class="module-head__left">
-        <span class="module-head__title">摄像机编号</span>
+        <span class="module-head__title">{{ bi("摄像机编号", "Camera #") }}</span>
         <span v-if="result" class="project-chip">
           <Camera :size="12" />
           <span>{{ result.project }}</span>
@@ -163,7 +165,7 @@ onMounted(() => {
           @click="scanPreview"
         >
           <RefreshCw :size="13" :class="{ 'is-spin': loading }" />
-          <span>重新扫描预览</span>
+          <span>{{ bi("重新扫描预览", "Rescan Preview") }}</span>
         </button>
 
         <button
@@ -174,7 +176,7 @@ onMounted(() => {
         >
           <Check v-if="result?.applied" :size="13" />
           <Play v-else :size="13" fill="currentColor" />
-          <span>{{ result?.applied ? "已写入完成" : `写入 Camera #` }}</span>
+          <span>{{ result?.applied ? bi("已写入完成", "Applied") : bi("写入 Camera #", "Apply Camera #") }}</span>
           <span v-if="result && !result.applied" class="cta-badge mono">{{ result.will_change }}</span>
         </button>
       </div>
@@ -183,7 +185,7 @@ onMounted(() => {
     <!-- Rule Config Ribbon -->
     <section class="rule-ribbon">
       <div class="rule-field rule-field--scope">
-        <label>扫描范围</label>
+        <label>{{ bi("扫描范围", "Scan Scope") }}</label>
         <NSelect
           size="small"
           :value="config.scope"
@@ -193,7 +195,7 @@ onMounted(() => {
       </div>
 
       <div class="rule-field rule-field--pattern">
-        <label>机位提取正则（默认取首字母如 A003 → A）</label>
+        <label>{{ bi("机位提取正则（默认取首字母如 A003 → A）", "Camera Regex (e.g. A003 → A)") }}</label>
         <input
           v-model="config.pattern"
           type="text"
@@ -203,7 +205,7 @@ onMounted(() => {
       </div>
 
       <div class="rule-field rule-field--prop">
-        <label>目标元数据字段</label>
+        <label>{{ bi("目标元数据字段", "Target Metadata") }}</label>
         <input
           v-model="config.target_property"
           type="text"
@@ -214,10 +216,10 @@ onMounted(() => {
 
       <div class="rule-checks">
         <NCheckbox v-model:checked="config.dedupe_by_path" @update:checked="scanPreview">
-          按路径去重
+          {{ bi("按路径去重", "Dedupe by path") }}
         </NCheckbox>
         <NCheckbox v-model:checked="config.save_project">
-          写入后自动保存工程
+          {{ bi("写入后自动保存工程", "Auto-save project") }}
         </NCheckbox>
       </div>
     </section>
@@ -231,7 +233,7 @@ onMounted(() => {
           :class="{ 'is-active': filterMode === 'all' }"
           @click="filterMode = 'all'"
         >
-          全部 <span class="mono">{{ result.total_scanned }}</span>
+          {{ bi("全部", "All") }} <span class="mono">{{ result.total_scanned }}</span>
         </button>
         <button
           type="button"
@@ -239,7 +241,7 @@ onMounted(() => {
           :class="{ 'is-active': filterMode === 'changes' }"
           @click="filterMode = 'changes'"
         >
-          {{ result.applied ? "已写入" : "待写入" }}
+          {{ result.applied ? bi("已写入", "Updated") : bi("待写入", "Pending") }}
           <span class="mono">{{ result.will_change }}</span>
         </button>
         <button
@@ -248,7 +250,7 @@ onMounted(() => {
           :class="{ 'is-active': filterMode === 'unmatched' }"
           @click="filterMode = 'unmatched'"
         >
-          未匹配 <span class="mono">{{ result.unmatched }}</span>
+          {{ bi("未匹配", "Unmatched") }} <span class="mono">{{ result.unmatched }}</span>
         </button>
       </div>
 
@@ -258,7 +260,7 @@ onMounted(() => {
           :key="cam"
           class="dist-chip mono"
         >
-          <strong>{{ cam }} 机位</strong> {{ count }}
+          <strong>{{ bi(`${cam} 机位`, `Cam ${cam}`) }}</strong> {{ count }}
         </span>
       </div>
     </div>
@@ -266,20 +268,20 @@ onMounted(() => {
     <!-- Gridless Preview List -->
     <div class="camera-list-scroll">
       <div class="cam-header">
-        <div>素材文件名</div>
-        <div>机位变更预览</div>
-        <div>状态</div>
-        <div>文件路径</div>
+        <div>{{ bi("素材文件名", "Clip Filename") }}</div>
+        <div>{{ bi("机位变更预览", "Camera # Diff") }}</div>
+        <div>{{ bi("状态", "Status") }}</div>
+        <div>{{ bi("文件路径", "File Path") }}</div>
       </div>
 
       <div v-if="!result && loading" class="cam-empty">
-        正在扫描 DaVinci Resolve 媒体池…
+        {{ bi("正在扫描 DaVinci Resolve 媒体池…", "Scanning DaVinci Resolve Media Pool…") }}
       </div>
       <div v-else-if="scanError" class="cam-empty">
         {{ scanError }}
       </div>
       <div v-else-if="filteredItems.length === 0" class="cam-empty">
-        当前筛选下暂无素材记录
+        {{ bi("当前筛选下暂无素材记录", "No clips match the current filter") }}
       </div>
       <div v-else>
         <div

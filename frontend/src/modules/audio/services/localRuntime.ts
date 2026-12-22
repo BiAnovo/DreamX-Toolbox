@@ -66,6 +66,20 @@ async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
 }
 
 export async function pickImportDirectory() {
+  const dreamxDesktop = (
+    window as Window & {
+      dreamxDesktop?: {
+        pickDirectory?: (initialDir?: string) => Promise<{ cancelled: boolean; path: string | null }>;
+      };
+    }
+  ).dreamxDesktop;
+  if (dreamxDesktop?.pickDirectory) {
+    const picked = await dreamxDesktop.pickDirectory();
+    if (picked.cancelled || !picked.path) {
+      return { ok: true as const, canceled: true as const, rootPath: "" };
+    }
+    return { ok: true as const, canceled: false as const, rootPath: picked.path };
+  }
   if (desktopApi?.pickImportDirectory) {
     const result = await desktopApi.pickImportDirectory()
     if (!result.ok) {
@@ -83,6 +97,21 @@ export async function pickImportDirectory() {
 }
 
 export async function pickOutputDirectory() {
+  const dreamxDesktop = (
+    window as Window & {
+      dreamxDesktop?: {
+        pickDirectory?: (initialDir?: string) => Promise<{ cancelled: boolean; path: string | null }>;
+      };
+    }
+  ).dreamxDesktop;
+  if (dreamxDesktop?.pickDirectory) {
+    const picked = await dreamxDesktop.pickDirectory();
+    if (picked.cancelled || !picked.path) {
+      return { ok: true as const, canceled: true as const, outputPath: "" };
+    }
+    await authorizeOutputDirectory(picked.path);
+    return { ok: true as const, canceled: false as const, outputPath: picked.path };
+  }
   if (desktopApi?.pickOutputDirectory) {
     const result = await desktopApi.pickOutputDirectory()
     if (!result.ok) {

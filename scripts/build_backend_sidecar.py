@@ -96,9 +96,11 @@ def _copy_ignore(directory: str, names: list[str], *, python_home: Path) -> set[
     ignored = {name for name in names if name == "__pycache__" or name.endswith(".pth")}
     directory_path = Path(directory).resolve()
     if directory_path == python_home:
-        ignored.update({"Doc", "include", "libs", "Scripts", "Tools"})
+        ignored.update({"Doc", "include", "libs", "Scripts", "Tools", "tcl"})
     elif directory_path == python_home / "Lib":
-        ignored.update({"ensurepip", "idlelib", "site-packages", "test", "turtledemo", "venv"})
+        ignored.update({"ensurepip", "idlelib", "site-packages", "test", "tkinter", "turtledemo", "venv"})
+    elif directory_path == python_home / "DLLs":
+        ignored.update({"_tkinter.pyd", "tcl86t.dll", "tk86t.dll"})
     return ignored
 
 
@@ -165,7 +167,6 @@ def validate_distribution(sidecar_dir: Path) -> Path:
         portable_stdlib,
         portable_encodings,
         portable_package,
-        *portable_tk_runtime,
     )):
         if missing_packages:
             raise RuntimeError(f"Portable sidecar is missing required site packages: {', '.join(missing_packages)}")
@@ -203,7 +204,6 @@ def build_portable_sidecar(
         "CPython stable ABI DLL": python_home / "python3.dll",
         "CPython versioned DLL": python_home / "python311.dll",
         "CPython standard library": python_home / "Lib" / "os.py",
-        **{f"Tk runtime ({relative.as_posix()})": python_home / relative for relative in TK_RUNTIME_FILES},
         "application package": source_package / "__init__.py",
         "site packages": site_packages,
     }

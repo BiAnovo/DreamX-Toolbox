@@ -7,7 +7,7 @@ const { sidecarEnvironment } = require("./sidecar-runtime.cjs");
 
 const HOST = "127.0.0.1";
 const SIDECAR_NAME = "resolve-mv-sidecar.exe";
-const SIDECAR_BUILD_ID = "dreamx-toolbox-3.0.0";
+const SIDECAR_BUILD_ID = "dreamx-toolbox-2.0.0";
 const STARTUP_TIMEOUT_MS = 30_000;
 const HEALTH_PATH = "/api/maintenance/status";
 const NODE_SERVICE_PORT = Number(process.env.WORKBENCH_RUNTIME_PORT || 4317);
@@ -331,6 +331,24 @@ function createWindow(url) {
   mainWindow.once("ready-to-show", () => mainWindow.show());
   void mainWindow.loadURL(`${url}/`);
 }
+
+ipcMain.handle("dreamx:pick-directory", async (_event, initialDir) => {
+  const defaultPath =
+    typeof initialDir === "string" && initialDir.trim() && fs.existsSync(initialDir.trim())
+      ? initialDir.trim()
+      : undefined;
+  const options = {
+    properties: ["openDirectory", "createDirectory"],
+    ...(defaultPath ? { defaultPath } : {}),
+  };
+  const result = mainWindow && !mainWindow.isDestroyed()
+    ? await dialog.showOpenDialog(mainWindow, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+    return { cancelled: true, path: null };
+  }
+  return { cancelled: false, path: result.filePaths[0] };
+});
 
 ipcMain.handle("dreamx:restart-backend", async () => {
   if (restartingBackend) {
