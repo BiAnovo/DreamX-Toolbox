@@ -205,6 +205,7 @@ function createWindow(url) {
     },
     show: false,
     title: "DreamX Toolbox",
+    icon: path.join(__dirname, "icon.png"),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

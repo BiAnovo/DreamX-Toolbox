@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="DreamX App Icon (Light)">
+  <defs>
+    <linearGradient id="dreamx_apl_g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="52%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="dreamx_apl_g2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="52%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="#FFFFFF"/>
+  <g transform="translate(18.89, 20.72) scale(1.22)">
+    <path d="M 0 1.5 L 10.5 0 C 18 12 33 12 40.5 0 L 51 1.5 C 40.5 21 10.5 21 0 1.5 Z" fill="url(#dreamx_apl_g1)"/>
+    <path d="M 0 46.5 L 10.5 48 C 18 36 33 36 40.5 48 L 51 46.5 C 40.5 27 10.5 27 0 46.5 Z" fill="url(#dreamx_apl_g2)"/>
+    <path d="M 16.5 21.1 L 34.5 21.1 L 37.5 24 L 34.5 26.9 L 16.5 26.9 L 13.5 24 Z" fill="#60A5FA"/>
+  </g>
+</svg>

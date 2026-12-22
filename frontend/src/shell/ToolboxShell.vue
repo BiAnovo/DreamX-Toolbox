@@ -12,6 +12,11 @@ import {
 import { NTooltip } from "naive-ui";
 import { computed, ref } from "vue";
 
+import appIconDark from "@/assets/brand/DreamX-app-icon-dark.svg";
+import appIconLight from "@/assets/brand/DreamX-app-icon-light.svg";
+import hydraulicXIcon from "@/assets/brand/DreamX-icon-hydraulic-x.svg";
+import wordmarkDark from "@/assets/brand/DreamX-wordmark-dark.svg";
+import wordmarkLight from "@/assets/brand/DreamX-wordmark-light.svg";
 import GlobalConsoleBar from "@/shell/GlobalConsoleBar.vue";
 import { useTheme } from "@/shell/useTheme";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -60,6 +65,7 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
     <!-- Top Integrated Titlebar (42px) -->
     <header class="toolbox-titlebar" :class="{ 'has-win-overlay': isElectronTitlebarOverlay }">
       <div class="titlebar-left">
+        <img :src="hydraulicXIcon" alt="" class="titlebar-mark" aria-hidden="true">
         <span class="titlebar-brand">DreamX Toolbox</span>
         <span class="titlebar-sep" aria-hidden="true">/</span>
         <span class="titlebar-current">{{ currentTitle }}</span>
@@ -108,13 +114,21 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
     <!-- Main Body: Collapsible Sidebar + Active Module Viewport -->
     <div class="toolbox-body">
       <aside class="toolbox-sidebar" :class="{ 'is-collapsed': sidebarCollapsed }" aria-label="主导航">
-        <div class="sidebar-brand">
-          <div class="dx-logo" aria-hidden="true">
-            DX
-          </div>
-          <div v-if="!sidebarCollapsed" class="dx-brand-text">
-            <strong>DreamX</strong>
-            <span>Toolbox</span>
+        <div class="sidebar-brand" :class="{ 'is-collapsed': sidebarCollapsed }">
+          <template v-if="sidebarCollapsed">
+            <img
+              :src="isDark ? appIconDark : appIconLight"
+              alt="DreamX"
+              class="dx-app-icon"
+            >
+          </template>
+          <div v-else class="dx-wordmark-lockup">
+            <img
+              :src="isDark ? wordmarkDark : wordmarkLight"
+              alt="DreamX"
+              class="dx-wordmark"
+            >
+            <span class="dx-wordmark-sub">Toolbox</span>
           </div>
         </div>
 
@@ -237,6 +251,13 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
   -webkit-app-region: no-drag;
 }
 
+.titlebar-mark {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  object-fit: contain;
+}
+
 .titlebar-brand {
   color: var(--text-secondary);
   font-size: 12.5px;
@@ -337,47 +358,41 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
   padding: 16px 14px 12px;
 }
 
-.toolbox-sidebar.is-collapsed .sidebar-brand {
+.sidebar-brand.is-collapsed {
   justify-content: center;
-  padding-inline: 0;
+  padding: 14px 0 10px;
 }
 
-.dx-logo {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  place-items: center;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  background: var(--cta-bg);
-  color: var(--cta-text);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.dx-brand-text {
+.dx-wordmark-lockup {
   display: flex;
-  min-width: 0;
   flex-direction: column;
-  line-height: 1.25;
+  align-items: flex-start;
+  gap: 5px;
 }
 
-.dx-brand-text strong {
-  color: var(--text-primary);
-  font-size: 13.5px;
-  font-weight: 700;
+.dx-wordmark {
+  display: block;
+  height: 20px;
+  width: auto;
+  object-fit: contain;
 }
 
-.dx-brand-text span {
+.dx-wordmark-sub {
   color: var(--text-muted);
   font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.dx-app-icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px var(--border-hairline);
 }
 
 .sidebar-section-head {
