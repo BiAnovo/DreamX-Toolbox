@@ -1601,13 +1601,14 @@ async function save(): Promise<void> {
   height: 28px;
   align-items: center;
   padding: 0 10px;
+  border: 1px solid var(--border-hairline);
   border-radius: 6px;
-  background: var(--bg-canvas);
+  background: var(--bg-track);
   color: var(--text-muted);
   font-size: 12px;
 }
 
-/* Recessed Segmented Controls — Exact Parity with Audio Inspector */
+/* Soft Translucent Segmented Controls (Never Black Holes Inside Charcoal Cards) */
 .seg-control {
   display: inline-flex;
   width: 100%;
@@ -1617,7 +1618,7 @@ async function save(): Promise<void> {
   padding: 2px;
   border: 1px solid var(--border-hairline);
   border-radius: 6px;
-  background: var(--bg-canvas);
+  background: var(--bg-track);
 }
 
 .seg-control.is-disabled {
@@ -1639,7 +1640,7 @@ async function save(): Promise<void> {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: background-color 110ms ease, color 110ms ease, box-shadow 110ms ease;
 }
 
 .seg-control__btn:hover:not(:disabled) {
@@ -1647,9 +1648,10 @@ async function save(): Promise<void> {
 }
 
 .seg-control__btn.is-active {
-  background: var(--bg-hover);
+  background: var(--bg-track-active);
   color: var(--text-primary);
   font-weight: 600;
+  box-shadow: var(--shadow-track-active);
 }
 
 .seg-control__btn.is-on {

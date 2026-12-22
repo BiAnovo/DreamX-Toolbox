@@ -523,6 +523,33 @@ html[data-theme="light"] .audio-modal-backdrop {
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+/* Luminous border glow when segment is enabled as Primary Description ("主描述") */
+.audio-module-scope .seg-chip.is-primary-desc {
+  border-color: rgb(74 212 154 / 58%);
+  background: linear-gradient(180deg, rgb(74 212 154 / 12%) 0%, rgb(74 212 154 / 5%) 100%);
+  box-shadow:
+    0 0 0 1px rgb(74 212 154 / 22%),
+    0 0 14px rgb(74 212 154 / 26%),
+    inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+.audio-module-scope .seg-chip.is-primary-desc:hover,
+.audio-module-scope .seg-chip.is-primary-desc.is-active {
+  border-color: rgb(74 212 154 / 82%);
+  box-shadow:
+    0 0 0 2px rgb(74 212 154 / 26%),
+    0 0 18px rgb(74 212 154 / 36%),
+    inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+
+html[data-theme="light"] .audio-module-scope .seg-chip.is-primary-desc {
+  border-color: rgb(22 163 74 / 52%);
+  background: linear-gradient(180deg, rgb(22 163 74 / 9%) 0%, rgb(22 163 74 / 4%) 100%);
+  box-shadow:
+    0 0 0 1px rgb(22 163 74 / 18%),
+    0 0 10px rgb(22 163 74 / 18%);
+}
+
 .audio-module-scope .seg-chip.is-dragging {
   opacity: 0.45;
 }
@@ -1399,7 +1426,7 @@ html[data-theme="light"] .audio-modal-backdrop {
   align-items: center;
   padding: 2px;
   border-radius: 6px;
-  background: var(--bg-canvas);
+  background: var(--bg-track);
   border: 1px solid var(--border-hairline);
   gap: 2px;
   width: 100%;
@@ -1419,7 +1446,7 @@ html[data-theme="light"] .audio-modal-backdrop {
   font-family: inherit;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 110ms ease, color 110ms ease;
+  transition: background 110ms ease, color 110ms ease, box-shadow 110ms ease;
 }
 
 .audio-seg-popover .seg-control-btn:hover:not(:disabled),
@@ -1434,10 +1461,10 @@ html[data-theme="light"] .audio-modal-backdrop {
 
 .audio-seg-popover .seg-control-btn.is-active,
 .audio-modal-backdrop .seg-control-btn.is-active {
-  background: var(--bg-hover);
+  background: var(--bg-track-active);
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 22%);
+  box-shadow: var(--shadow-track-active);
 }
 
 .audio-module-scope .studio-input,

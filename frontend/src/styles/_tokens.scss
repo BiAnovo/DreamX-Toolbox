@@ -9,10 +9,13 @@
   --bg-active: #232734;
   --bg-popover: #181a22;
 
-  /* Soft translucent input surfaces */
+  /* Soft translucent input & recessed track surfaces (never black holes inside grey cards) */
   --bg-input: rgb(255 255 255 / 4.8%);
   --bg-input-hover: rgb(255 255 255 / 7%);
   --bg-input-focus: rgb(255 255 255 / 8.5%);
+  --bg-track: rgb(255 255 255 / 4.2%);
+  --bg-track-active: rgb(255 255 255 / 11%);
+  --shadow-track-active: 0 1px 2px rgb(0 0 0 / 24%), inset 0 1px 0 rgb(255 255 255 / 6%);
 
   /* Hairline borders — gridless aesthetic */
   --border-hairline: rgb(255 255 255 / 6%);
@@ -100,6 +103,9 @@ html[data-theme="light"] {
   --bg-input: #ffffff;
   --bg-input-hover: #fafbfc;
   --bg-input-focus: #ffffff;
+  --bg-track: #edf0f5;
+  --bg-track-active: #ffffff;
+  --shadow-track-active: 0 1px 2px rgb(15 23 42 / 10%);
 
   --border-hairline: rgb(15 23 42 / 7%);
   --border-subtle: rgb(15 23 42 / 12%);

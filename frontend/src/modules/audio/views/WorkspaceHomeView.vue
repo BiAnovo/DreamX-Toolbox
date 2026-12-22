@@ -852,6 +852,7 @@ onUnmounted(() => {
               class="seg-chip"
               :class="{
                 'is-active': activeSegmentId === segment.id,
+                'is-primary-desc': isPrimaryDescriptionCapsule(segment),
                 'is-dragging': draggedSegmentIndex === index,
                 'is-drop-target': dragOverSegmentIndex === index && draggedSegmentIndex !== index,
               }"
