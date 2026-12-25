@@ -1553,15 +1553,15 @@ function openBulkTrackFromSelection(): void {
 }
 
 .tl-row:hover {
-  background: rgb(255 255 255 / 2.4%);
+  background: var(--bg-hover);
 }
 
 .tl-row.is-selected {
-  background: rgb(94 158 255 / 4.8%);
+  background: var(--accent-soft);
 }
 
 .tl-row.is-err {
-  background: rgb(239 91 103 / 3.5%);
+  background: var(--tone-danger-soft);
 }
 
 .tl-row.is-internal {
@@ -1575,15 +1575,15 @@ function openBulkTrackFromSelection(): void {
   margin-left: 5px;
   padding: 0;
   place-items: center;
-  border: 1.5px solid rgb(255 255 255 / 22%);
+  border: 1.5px solid var(--border-strong);
   border-radius: 4px;
   background: transparent;
-  color: var(--bg-canvas);
+  color: var(--cta-text);
   transition: all 120ms ease;
 }
 
 .check-box:hover:not(:disabled) {
-  border-color: rgb(255 255 255 / 45%);
+  border-color: var(--accent);
 }
 
 .check-box.is-checked {
@@ -1643,7 +1643,7 @@ function openBulkTrackFromSelection(): void {
   padding: 0 5px;
   border-radius: 4px;
   background: var(--accent-soft);
-  color: #a6caff;
+  color: var(--accent-text);
   font-size: 10px;
   font-weight: 500;
 }
@@ -1875,7 +1875,7 @@ function openBulkTrackFromSelection(): void {
 }
 
 .ver-pad.is-on:hover:not(:disabled) {
-  background: rgb(94 158 255 / 22%);
+  background: var(--accent-soft-hover);
   color: var(--accent-hover);
 }
 
@@ -1900,7 +1900,7 @@ function openBulkTrackFromSelection(): void {
 }
 
 .row-all-dot:hover:not(:disabled) {
-  background: rgb(255 255 255 / 6%);
+  background: var(--bg-hover);
 }
 
 .row-all-dot:disabled {
@@ -1911,7 +1911,7 @@ function openBulkTrackFromSelection(): void {
 .row-all-dot__pip {
   width: 7px;
   height: 7px;
-  border: 1.5px solid rgb(255 255 255 / 16%);
+  border: 1.5px solid var(--border-strong);
   border-radius: 50%;
   background: transparent;
   transition: all 140ms ease;
@@ -1919,20 +1919,19 @@ function openBulkTrackFromSelection(): void {
 
 .tl-row:hover .row-all-dot:not(:disabled) .row-all-dot__pip,
 .row-all-dot:hover:not(:disabled) .row-all-dot__pip {
-  border-color: rgb(255 255 255 / 48%);
+  border-color: var(--text-secondary);
   transform: scale(1.12);
 }
 
 .row-all-dot.is-partial .row-all-dot__pip {
   border-color: var(--accent);
-  background: rgb(94 158 255 / 26%);
-  box-shadow: 0 0 8px rgb(94 158 255 / 35%);
+  background: var(--accent-soft-hover);
+  box-shadow: 0 0 8px var(--accent-glow);
 }
 
 .row-all-dot.is-all .row-all-dot__pip {
   border-color: var(--tone-success);
   background: var(--tone-success);
-  box-shadow: 0 0 9px rgb(62 207 142 / 55%);
 }
 
 /* Suffix Filter Popover */
@@ -1944,7 +1943,7 @@ function openBulkTrackFromSelection(): void {
   padding: 0 8px;
   border: 1px solid var(--border-hairline);
   border-radius: 99px;
-  background: rgb(255 255 255 / 3%);
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 11px;
   transition: all 120ms ease;

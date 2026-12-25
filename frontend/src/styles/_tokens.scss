@@ -1,54 +1,119 @@
+/* ==========================================================================
+   DreamX Toolbox — Unified Neutral Canvas + DreamX Gradient Jewels
+   - Large surfaces stay pure neutral charcoal / white (never heavy blue walls)
+   - DreamX brand gradient (#8B5CF6 -> #4F46E5 -> #60A5FA) shines on icons,
+     progress bars, active switches, and the single primary CTA per page
+   - Monochrome palette uses deeper obsidian (#09090B) with zero color cast
+   ========================================================================== */
+
 :root {
-  /* Core dark studio surfaces — pure charcoal, zero purple/blue cast */
+  /* Default: Dark × DreamX Brand (Clean Neutral Charcoal Canvas + Gradient Accents) */
   --bg-chrome: #101116;
-  --bg-nav-active: #1b1e28;
-  --bg-canvas: #0c0d10;
-  --bg-elevated: #121318;
-  --bg-surface: #171920;
-  --bg-hover: #1d2029;
-  --bg-active: #232734;
-  --bg-popover: #181a22;
+  --bg-canvas: #101116;
+  --bg-elevated: #16181f;
+  --bg-surface: #1d2029;
+  --bg-popover: #232732;
 
-  /* Soft translucent input & recessed track surfaces (never black holes inside grey cards) */
-  --bg-input: rgb(255 255 255 / 4.8%);
-  --bg-input-hover: rgb(255 255 255 / 7%);
-  --bg-input-focus: rgb(255 255 255 / 8.5%);
-  --bg-track: rgb(255 255 255 / 4.2%);
-  --bg-track-active: rgb(255 255 255 / 11%);
-  --shadow-track-active: 0 1px 2px rgb(0 0 0 / 24%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  /* Interactive & Recessed Surfaces */
+  --bg-nav-active: #171a22;
+  --bg-hover: rgb(255 255 255 / 5.5%);
+  --bg-active: #1d2029;
+  --bg-input: #14161d;
+  --bg-input-hover: #181b23;
+  --bg-input-focus: #1b1e28;
+  --bg-disabled: rgb(255 255 255 / 5.5%);
+  --bg-track: rgb(255 255 255 / 8%);
+  --bg-track-active: rgb(255 255 255 / 14%);
+  --bg-backdrop: rgb(6 7 10 / 74%);
+  --shadow-track-active: 0 1px 2px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 6%);
 
-  /* Hairline borders — gridless aesthetic */
-  --border-hairline: rgb(255 255 255 / 6%);
-  --border-subtle: rgb(255 255 255 / 10%);
-  --border-strong: rgb(255 255 255 / 17%);
+  /* 3-Step Neutral Borders */
+  --border-hairline: rgb(255 255 255 / 7%);
+  --border-subtle: rgb(255 255 255 / 11%);
+  --border-strong: rgb(255 255 255 / 20%);
 
-  /* Typography hierarchy */
-  --text-primary: #f2f4f8;
-  --text-secondary: #98a0b3;
-  --text-muted: #646c7e;
+  /* 3-Step Typography */
+  --text-primary: #f4f6fa;
+  --text-secondary: #9ba3b4;
+  --text-muted: #687082;
 
-  /* Restrained single accent + high-contrast primary CTA */
-  --accent: #5e9eff;
-  --accent-hover: #82b4ff;
-  --accent-soft: rgb(94 158 255 / 14%);
-  --accent-border: rgb(94 158 255 / 38%);
-  --accent-glow: rgb(94 158 255 / 22%);
-  --cta-bg: #f2f4f8;
-  --cta-text: #0c0d10;
-  --cta-hover: #fff;
+  /* DreamX Brand Gradient & Clean Ice-Blue Text/Focus Accent */
+  --brand-gradient: linear-gradient(135deg, #8b5cf6 0%, #4f46e5 52%, #2563eb 100%);
+  --brand-gradient-hover: linear-gradient(135deg, #9b72f8 0%, #5e56ee 52%, #3b76f6 100%);
+  --brand-icon-stroke: url("#dx-brand-grad");
+  --brand-ambient: radial-gradient(ellipse 360px 220px at 0% 0%, rgb(139 92 246 / 6.5%), rgb(37 99 235 / 3%) 46%, transparent 74%);
 
-  /* Semantic tones */
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: rgb(96 165 250 / 13%);
+  --accent-soft-hover: rgb(96 165 250 / 21%);
+  --accent-border: rgb(96 165 250 / 38%);
+  --accent-glow: rgb(96 165 250 / 22%);
+  --accent-text: #93c5fd;
+  --focus-ring: rgb(96 165 250 / 55%);
+
+  /* Primary Execution CTA (Only 1 per view — DreamX Signature Gradient) */
+  --cta-bg: var(--brand-gradient);
+  --cta-text: #ffffff;
+  --cta-hover: var(--brand-gradient-hover);
+  --cta-badge-bg: rgb(255 255 255 / 22%);
+  --cta-shadow: 0 2px 10px rgb(79 70 229 / 32%), inset 0 1px 0 rgb(255 255 255 / 20%);
+
+  /* Semantic Status Tones */
   --tone-success: #3ecf8e;
   --tone-success-soft: rgb(62 207 142 / 13%);
-  --tone-success-border: rgb(62 207 142 / 32%);
+  --tone-success-border: rgb(62 207 142 / 30%);
   --tone-warning: #e5a93c;
   --tone-warning-soft: rgb(229 169 60 / 13%);
-  --tone-warning-border: rgb(229 169 60 / 34%);
+  --tone-warning-border: rgb(229 169 60 / 32%);
   --tone-danger: #ef5b67;
   --tone-danger-soft: rgb(239 91 103 / 13%);
+  --tone-danger-soft-hover: rgb(239 91 103 / 22%);
   --tone-danger-border: rgb(239 91 103 / 34%);
+  --tone-danger-text: #ff9aa3;
 
-  /* Legacy aliases */
+  /* Module Identity Tokens (Logs & Badges) */
+  --mod-deliver: #60a5fa;
+  --mod-deliver-soft: rgb(96 165 250 / 14%);
+  --mod-audio: var(--tone-success);
+  --mod-audio-soft: var(--tone-success-soft);
+  --mod-convert: #2dd4bf;
+  --mod-convert-soft: rgb(20 184 166 / 15%);
+  --mod-camera: var(--tone-warning);
+  --mod-camera-soft: var(--tone-warning-soft);
+  --mod-compress: #a78bfa;
+  --mod-compress-soft: rgb(139 92 246 / 16%);
+  --mod-system: var(--text-secondary);
+  --mod-system-soft: var(--bg-surface);
+
+  /* Fonts */
+  --font-ui: "Inter", -apple-system, "BlinkMacSystemFont", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", consolas, monospace;
+
+  /* Unified Spacing & Radius Scale */
+  --page-px: 20px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-modal: 12px;
+
+  /* Elevation & Z-Index */
+  --shadow-popover: 0 18px 44px rgb(0 0 0 / 58%), 0 0 0 1px rgb(255 255 255 / 9%);
+  --shadow-drawer: -24px 0 60px rgb(0 0 0 / 64%);
+  --z-sticky: 20;
+  --z-action: 30;
+  --z-popover: 1000;
+  --z-modal: 1050;
+  --z-feedback: 2100;
+
+  /* Legacy Aliases */
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-elevated);
   --color-surface-muted: var(--bg-surface);
@@ -62,78 +127,183 @@
   --color-warning: var(--tone-warning);
   --color-danger: var(--tone-danger);
   --color-focus: var(--accent);
-
-  /* Fonts */
-  --font-ui: "Inter", -apple-system, "BlinkMacSystemFont", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", consolas, monospace;
-
-  /* Scale */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-
-  /* Elevation & z-index */
-  --shadow-popover: 0 18px 42px rgb(0 0 0 / 56%), 0 0 0 1px rgb(255 255 255 / 9%);
-  --shadow-drawer: -24px 0 60px rgb(0 0 0 / 60%);
-  --z-sticky: 20;
-  --z-action: 30;
-  --z-popover: 1000;
-  --z-modal: 1050;
-  --z-feedback: 2100;
 }
 
-/* Light theme — clean crisp workspace aesthetic */
+/* Dark × Monochrome Palette (Deeper Pure Obsidian — Zero Color Cast) */
+html[data-palette="mono"] {
+  --bg-chrome: #09090b;
+  --bg-canvas: #09090b;
+  --bg-elevated: #101013;
+  --bg-surface: #17171b;
+  --bg-popover: #1e1e23;
+
+  --bg-nav-active: #151519;
+  --bg-hover: rgb(255 255 255 / 5%);
+  --bg-active: #1b1b20;
+  --bg-input: #101013;
+  --bg-input-hover: #141418;
+  --bg-input-focus: #17171b;
+  --bg-disabled: rgb(255 255 255 / 5%);
+  --bg-track: #17171b;
+  --bg-track-active: #27272a;
+  --bg-backdrop: rgb(4 4 6 / 78%);
+  --shadow-track-active: 0 1px 2px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 6%);
+
+  --border-hairline: rgb(255 255 255 / 7%);
+  --border-subtle: rgb(255 255 255 / 12%);
+  --border-strong: rgb(255 255 255 / 22%);
+
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --brand-gradient: #f4f4f5;
+  --brand-gradient-hover: #ffffff;
+  --brand-icon-stroke: currentcolor;
+  --brand-ambient: none;
+
+  --accent: #e4e4e7;
+  --accent-hover: #ffffff;
+  --accent-soft: rgb(255 255 255 / 10%);
+  --accent-soft-hover: rgb(255 255 255 / 16%);
+  --accent-border: rgb(255 255 255 / 30%);
+  --accent-glow: rgb(255 255 255 / 16%);
+  --accent-text: #fafafa;
+  --focus-ring: rgb(255 255 255 / 50%);
+
+  --cta-bg: #f4f4f5;
+  --cta-text: #09090b;
+  --cta-hover: #ffffff;
+  --cta-badge-bg: rgb(9 9 11 / 14%);
+  --cta-shadow: 0 1px 2px rgb(0 0 0 / 44%), inset 0 1px 0 rgb(255 255 255 / 72%);
+
+  --mod-deliver: #e4e4e7;
+  --mod-deliver-soft: rgb(255 255 255 / 10%);
+
+  --shadow-popover: 0 18px 42px rgb(0 0 0 / 68%), 0 0 0 1px rgb(255 255 255 / 9%);
+  --shadow-drawer: -24px 0 60px rgb(0 0 0 / 72%);
+}
+
+/* Light × DreamX Brand (Crisp White Canvas + Gradient Icons & CTA) */
 html[data-theme="light"] {
-  --bg-chrome: #f7f8fa;
-  --bg-nav-active: #e9ecf1;
-  --bg-canvas: #f8f9fb;
-  --bg-elevated: #ffffff;
-  --bg-surface: #f2f4f7;
-  --bg-hover: #eaedf2;
-  --bg-active: #e2e6ee;
+  --bg-chrome: #ffffff;
+  --bg-canvas: #ffffff;
+  --bg-elevated: #f7f8fa;
+  --bg-surface: #eff1f5;
   --bg-popover: #ffffff;
 
+  --bg-nav-active: #f3f4f8;
+  --bg-hover: rgb(13 15 18 / 4.5%);
+  --bg-active: #eff1f5;
   --bg-input: #ffffff;
-  --bg-input-hover: #fafbfc;
+  --bg-input-hover: #fafbfd;
   --bg-input-focus: #ffffff;
-  --bg-track: #edf0f5;
+  --bg-disabled: rgb(13 15 18 / 5%);
+  --bg-track: #e5e7eb;
   --bg-track-active: #ffffff;
-  --shadow-track-active: 0 1px 2px rgb(15 23 42 / 10%);
+  --bg-backdrop: rgb(13 15 18 / 32%);
+  --shadow-track-active: 0 1px 2px rgb(13 15 18 / 8%);
 
-  --border-hairline: rgb(15 23 42 / 7%);
-  --border-subtle: rgb(15 23 42 / 12%);
-  --border-strong: rgb(15 23 42 / 22%);
+  --border-hairline: #e5e7eb;
+  --border-subtle: #e5e7eb;
+  --border-strong: #d1d5db;
 
-  --text-primary: #141821;
-  --text-secondary: #4c566a;
-  --text-muted: #7b8498;
+  --text-primary: #0d0f12;
+  --text-secondary: #525866;
+  --text-muted: #868c98;
 
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: rgb(37 99 235 / 10%);
-  --accent-border: rgb(37 99 235 / 32%);
-  --accent-glow: rgb(37 99 235 / 18%);
-  --cta-bg: #141821;
+  --brand-gradient: linear-gradient(135deg, #7c3aed 0%, #4f46e5 52%, #2563eb 100%);
+  --brand-gradient-hover: linear-gradient(135deg, #6d28d9 0%, #4338ca 52%, #1d4ed8 100%);
+  --brand-icon-stroke: url("#dx-brand-grad-light");
+  --brand-ambient: radial-gradient(ellipse 360px 220px at 0% 0%, rgb(124 58 237 / 4.5%), rgb(37 99 235 / 2%) 46%, transparent 74%);
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef2ff;
+  --accent-soft-hover: #e0e7ff;
+  --accent-border: rgb(79 70 229 / 34%);
+  --accent-glow: rgb(79 70 229 / 18%);
+  --accent-text: #4f46e5;
+  --focus-ring: rgb(79 70 229 / 45%);
+
+  --cta-bg: var(--brand-gradient);
   --cta-text: #ffffff;
-  --cta-hover: #242a38;
+  --cta-hover: var(--brand-gradient-hover);
+  --cta-badge-bg: rgb(255 255 255 / 22%);
+  --cta-shadow: 0 2px 8px rgb(79 70 229 / 24%);
 
-  --tone-success: #16a34a;
-  --tone-success-soft: rgb(22 163 74 / 10%);
-  --tone-success-border: rgb(22 163 74 / 28%);
-  --tone-warning: #c27803;
-  --tone-warning-soft: rgb(217 119 6 / 10%);
-  --tone-warning-border: rgb(217 119 6 / 30%);
-  --tone-danger: #dc2626;
-  --tone-danger-soft: rgb(220 38 38 / 10%);
-  --tone-danger-border: rgb(220 38 38 / 28%);
+  --tone-success: #15803d;
+  --tone-success-soft: #f0fdf4;
+  --tone-success-border: #bbf7d0;
+  --tone-warning: #b45309;
+  --tone-warning-soft: #fffbeb;
+  --tone-warning-border: #fde68a;
+  --tone-danger: #b91c1c;
+  --tone-danger-soft: #fef2f2;
+  --tone-danger-soft-hover: #fee2e2;
+  --tone-danger-border: #fecaca;
+  --tone-danger-text: #b91c1c;
 
-  --shadow-popover: 0 12px 32px rgb(15 23 42 / 14%), 0 0 0 1px rgb(15 23 42 / 8%);
-  --shadow-drawer: -16px 0 40px rgb(15 23 42 / 14%);
+  --mod-deliver: #4f46e5;
+  --mod-deliver-soft: #eef2ff;
+  --mod-convert: #0f766e;
+  --mod-convert-soft: rgb(15 118 110 / 10%);
+  --mod-compress: #7c3aed;
+  --mod-compress-soft: rgb(124 58 237 / 10%);
+
+  --shadow-popover: 0 12px 32px rgb(13 15 18 / 12%), 0 0 0 1px #e5e7eb;
+  --shadow-drawer: -16px 0 40px rgb(13 15 18 / 14%);
+}
+
+/* Light × Monochrome Palette (Pure White & Graphite) */
+html[data-theme="light"][data-palette="mono"] {
+  --bg-chrome: #ffffff;
+  --bg-canvas: #ffffff;
+  --bg-elevated: #f7f7f8;
+  --bg-surface: #eeeef0;
+  --bg-popover: #ffffff;
+
+  --bg-nav-active: #f4f4f5;
+  --bg-hover: rgb(24 24 27 / 4.5%);
+  --bg-active: #e4e4e7;
+  --bg-input: #ffffff;
+  --bg-input-hover: #fafafa;
+  --bg-input-focus: #ffffff;
+  --bg-disabled: rgb(24 24 27 / 5%);
+  --bg-track: #e4e4e7;
+  --bg-track-active: #ffffff;
+
+  --border-hairline: #e4e4e7;
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #84848e;
+
+  --brand-gradient: #18181b;
+  --brand-gradient-hover: #27272a;
+  --brand-icon-stroke: currentcolor;
+  --brand-ambient: none;
+
+  --accent: #18181b;
+  --accent-hover: #09090b;
+  --accent-soft: rgb(24 24 27 / 8%);
+  --accent-soft-hover: rgb(24 24 27 / 13%);
+  --accent-border: rgb(24 24 27 / 28%);
+  --accent-glow: rgb(24 24 27 / 14%);
+  --accent-text: #18181b;
+  --focus-ring: rgb(24 24 27 / 42%);
+
+  --cta-bg: #18181b;
+  --cta-text: #ffffff;
+  --cta-hover: #27272a;
+  --cta-badge-bg: rgb(255 255 255 / 20%);
+  --cta-shadow: 0 1px 2px rgb(0 0 0 / 22%);
+
+  --mod-deliver: #18181b;
+  --mod-deliver-soft: rgb(24 24 27 / 8%);
+
+  --shadow-popover: 0 12px 32px rgb(0 0 0 / 11%), 0 0 0 1px #e4e4e7;
+  --shadow-drawer: -16px 0 40px rgb(0 0 0 / 12%);
 }

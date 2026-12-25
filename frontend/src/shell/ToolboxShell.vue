@@ -2,11 +2,14 @@
 import {
   AudioLines,
   Camera,
+  Disc3,
+  FileVideo,
   Layers,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  Shirt,
   Sun,
 } from "@lucide/vue";
 import { NTooltip } from "naive-ui";
@@ -20,9 +23,10 @@ import wordmarkLight from "@/assets/brand/DreamX-wordmark-light.svg";
 import GlobalConsoleBar from "@/shell/GlobalConsoleBar.vue";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/shell/useTheme";
+import { useWorkspaceOrder, type WorkspaceNavId } from "@/shell/useWorkspaceOrder";
 import { useWorkspaceStore } from "@/stores/workspace";
 
-export type ToolboxRouteId = "deliver" | "audio" | "camera" | "settings";
+export type ToolboxRouteId = WorkspaceNavId | "settings";
 
 const props = defineProps<{
   activeRoute: ToolboxRouteId;
@@ -34,34 +38,45 @@ const emit = defineEmits<{
 }>();
 
 const workspace = useWorkspaceStore();
-const { isDark, toggleTheme } = useTheme();
+const { isDark, isMono, toggleTheme, togglePalette } = useTheme();
 const { isEn, bi, toggleLocale } = useI18n();
+const { visibleOrder } = useWorkspaceOrder();
+
 const sidebarCollapsed = ref(false);
 const isElectronTitlebarOverlay =
   typeof navigator !== "undefined" && /\bElectron\b/i.test(navigator.userAgent);
 
-const navItems = computed<
-  Array<{
-    id: ToolboxRouteId;
-    label: string;
-    subtitle: string;
-    icon: "deliver" | "audio" | "camera";
-  }>
->(() => [
-  { id: "deliver", label: bi("多版本交付", "Multi-Version Deliver"), subtitle: bi("Resolve 矩阵批量出片", "Batch Deliver Matrix"), icon: "deliver" },
-  { id: "audio", label: bi("音频批量命名", "Audio Batch Rename"), subtitle: bi("音频导入分类与重命名", "Classify & Rename Audio"), icon: "audio" },
-  { id: "camera", label: bi("摄像机编号", "Camera #"), subtitle: bi("媒体池 Camera # 批写入", "Batch Tag Media Pool"), icon: "camera" },
-]);
+interface WorkspaceNavItem {
+  id: WorkspaceNavId;
+  label: string;
+  subtitle: string;
+  icon: WorkspaceNavId;
+}
+
+const navCatalog = computed<Record<WorkspaceNavId, WorkspaceNavItem>>(() => ({
+  deliver: { id: "deliver", label: bi("多版本交付", "Multi-Version Deliver"), subtitle: bi("Resolve 矩阵批量出片", "Batch Deliver Matrix"), icon: "deliver" },
+  audio: { id: "audio", label: bi("音频批量命名", "Audio Batch Rename"), subtitle: bi("音频导入分类与重命名", "Classify & Rename Audio"), icon: "audio" },
+  ncm: { id: "ncm", label: bi("音频格式转换", "Audio Converter"), subtitle: bi("NCM / QMC / MFLAC / MGG 无损解锁", "Lossless NCM / QMC / MFLAC / MGG"), icon: "ncm" },
+  camera: { id: "camera", label: bi("摄像机编号", "Camera #"), subtitle: bi("媒体池 Camera # 批写入", "Batch Tag Media Pool"), icon: "camera" },
+  compress: { id: "compress", label: bi("视频压制", "Video Compress"), subtitle: bi("只降不升 · 批量转码瘦身", "Downscale-Only Batch Transcode"), icon: "compress" },
+}));
+
+const navItems = computed<WorkspaceNavItem[]>(() =>
+  visibleOrder.value.map((id) => navCatalog.value[id]),
+);
 
 const routeTitles = computed<Record<ToolboxRouteId, string>>(() => ({
   deliver: bi("多版本交付", "Multi-Version Deliver"),
   audio: bi("音频批量命名", "Audio Batch Rename"),
+  ncm: bi("音频格式转换", "Audio Converter"),
   camera: bi("摄像机编号", "Camera #"),
+  compress: bi("视频压制", "Video Compress"),
   settings: bi("环境与设置", "Settings"),
 }));
 
 const currentTitle = computed(() => routeTitles.value[props.activeRoute]);
 const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initialization?.connected));
+const hasRuntimeWarning = computed(() => !resolveOnline.value || !props.audioEngineOnline);
 </script>
 
 <template>
@@ -76,28 +91,6 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
       </div>
 
       <div class="titlebar-right">
-        <button
-          type="button"
-          class="engine-pill"
-          :title="resolveOnline ? bi('Python 服务已就绪（点击查看环境设置）', 'Python runtime ready (click to open Settings)') : bi('Python 服务未连接', 'Python runtime offline')"
-          @click="emit('update:activeRoute', 'settings')"
-        >
-          <span class="engine-dot" :class="{ 'is-online': resolveOnline }" />
-          <span>{{ workspace.initialization?.mode === "mock" ? bi("Python · 模拟", "Python · Mock") : resolveOnline ? "Python · Resolve" : "Python" }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="engine-pill"
-          :title="audioEngineOnline ? bi('Node 本地服务在线（127.0.0.1:4317）', 'Node local service online (127.0.0.1:4317)') : bi('Node 本地服务未启动', 'Node local service offline')"
-          @click="emit('update:activeRoute', 'settings')"
-        >
-          <span class="engine-dot" :class="{ 'is-online': audioEngineOnline }" />
-          <span>Node</span>
-        </button>
-
-        <span class="titlebar-divider" aria-hidden="true" />
-
         <NTooltip placement="bottom">
           <template #trigger>
             <button
@@ -109,7 +102,21 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
               {{ isEn ? "中" : "EN" }}
             </button>
           </template>
-          {{ isEn ? "切换为简体中文" : "Switch to English" }}
+          {{ isEn ? "Switch to Chinese (简体中文)" : "Switch to English" }}
+        </NTooltip>
+
+        <NTooltip placement="bottom">
+          <template #trigger>
+            <button
+              type="button"
+              class="palette-toggle-btn"
+              :aria-label="isMono ? bi('切换为 DreamX 品牌蓝配色', 'Switch to DreamX Brand Blue') : bi('切换为深邃黑白灰配色', 'Switch to Deep Monochrome')"
+              @click="togglePalette($event)"
+            >
+              <Shirt :size="15" aria-hidden="true" />
+            </button>
+          </template>
+          {{ isMono ? bi("当前：深邃黑白灰（点击切换为 DreamX 品牌蓝）", "Current: Deep Monochrome (Click for DreamX Blue)") : bi("当前：DreamX 品牌蓝（点击切换为深邃黑白灰）", "Current: DreamX Blue (Click for Deep Monochrome)") }}
         </NTooltip>
 
         <NTooltip placement="bottom">
@@ -180,12 +187,15 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
                 type="button"
                 class="nav-item"
                 :class="{ 'is-active': activeRoute === item.id }"
+                :data-nav-id="item.id"
                 @click="emit('update:activeRoute', item.id)"
               >
                 <span class="nav-item__icon" aria-hidden="true">
                   <Layers v-if="item.icon === 'deliver'" :size="16" />
                   <AudioLines v-else-if="item.icon === 'audio'" :size="16" />
-                  <Camera v-else :size="16" />
+                  <Disc3 v-else-if="item.icon === 'ncm'" :size="16" />
+                  <Camera v-else-if="item.icon === 'camera'" :size="16" />
+                  <FileVideo v-else :size="16" />
                 </span>
                 <span v-if="!sidebarCollapsed" class="nav-item__label">{{ item.label }}</span>
               </button>
@@ -207,6 +217,11 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
                   <Settings2 :size="16" />
                 </span>
                 <span v-if="!sidebarCollapsed" class="nav-item__label">{{ bi("环境与设置", "Settings") }}</span>
+                <span
+                  v-if="hasRuntimeWarning"
+                  class="settings-alert-dot"
+                  :title="bi('部分本地运行服务未就绪，点击查看运行环境', 'Some local services are offline — click to inspect Runtime')"
+                />
               </button>
             </template>
             {{ bi("环境与设置", "Settings") }}
@@ -214,7 +229,7 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
 
           <div v-if="!sidebarCollapsed" class="sidebar-meta">
             <span>{{ bi("本地客户端", "Desktop App") }}</span>
-            <span class="mono">v2.0.0</span>
+            <span class="mono">v2.1.0</span>
           </div>
         </div>
       </aside>
@@ -293,42 +308,13 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
   font-weight: 600;
 }
 
-.titlebar-divider {
-  width: 1px;
-  height: 14px;
-  margin: 0 2px;
-  background: var(--border-subtle);
-}
-
-.engine-pill {
-  display: inline-flex;
-  height: 26px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 9px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.engine-pill:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.engine-dot {
+.settings-alert-dot {
   width: 6px;
   height: 6px;
+  margin-left: auto;
+  flex: 0 0 6px;
   border-radius: 50%;
-  background: var(--text-muted);
-}
-
-.engine-dot.is-online {
-  background: var(--tone-success);
-  box-shadow: 0 0 8px rgb(62 207 142 / 48%);
+  background: var(--tone-warning);
 }
 
 .lang-toggle-btn {
@@ -349,6 +335,27 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
 }
 
 .lang-toggle-btn:hover {
+  border-color: var(--border-hairline);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.palette-toggle-btn {
+  display: inline-flex;
+  width: 28px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.palette-toggle-btn:hover {
   border-color: var(--border-hairline);
   background: var(--bg-hover);
   color: var(--text-primary);
@@ -387,7 +394,8 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
   flex: 0 0 212px;
   flex-direction: column;
   border-right: 1px solid var(--border-hairline);
-  background: var(--bg-chrome);
+  background-color: var(--bg-chrome);
+  background-image: var(--brand-ambient);
   transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), flex-basis 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -514,16 +522,24 @@ const resolveOnline = computed(() => Boolean(workspace.ready || workspace.initia
   color: var(--text-primary);
 }
 
-.nav-item.is-active .nav-item__icon {
-  color: var(--accent);
-}
-
 .nav-item__icon {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   color: var(--text-muted);
+  opacity: 0.78;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+
+.nav-item__icon :deep(svg) {
+  stroke: var(--brand-icon-stroke);
+}
+
+.nav-item:hover .nav-item__icon,
+.nav-item.is-active .nav-item__icon {
+  color: var(--accent);
+  opacity: 1;
 }
 
 .nav-item__label {

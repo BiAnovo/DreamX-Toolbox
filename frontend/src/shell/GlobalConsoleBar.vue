@@ -10,14 +10,12 @@ import {
   useGlobalLogs,
 } from "@/shell/useGlobalLogs";
 import type { ToolboxRouteId } from "@/shell/ToolboxShell.vue";
-import { useWorkspaceStore } from "@/stores/workspace";
 
 const props = defineProps<{
   activeRoute: ToolboxRouteId;
   audioEngineOnline: boolean;
 }>();
 
-const deliverWorkspace = useWorkspaceStore();
 const audioWorkspace = useAudioWorkspaceStore();
 const { entries, clearAll } = useGlobalLogs();
 const { bi } = useI18n();
@@ -33,10 +31,6 @@ const MIN_HEIGHT = 140;
 const CLOSE_THRESHOLD = 80;
 let dragStartY = 0;
 let dragStartHeight = 236;
-
-const resolveOnline = computed(() =>
-  Boolean(deliverWorkspace.ready || deliverWorkspace.initialization?.connected),
-);
 
 const issueCount = computed(() =>
   entries.value.filter((item) => item.level === "error" || item.level === "warn").length,
@@ -55,7 +49,9 @@ const latestEntry = computed(() => entries.value[0] ?? null);
 const moduleLabelMap = computed<Record<GlobalLogModule, string>>(() => ({
   deliver: bi("交付", "Deliver"),
   audio: bi("音频", "Audio"),
+  ncm: bi("转码", "Convert"),
   camera: bi("机位", "Cam"),
+  compress: bi("压制", "Compress"),
   system: bi("系统", "Sys"),
 }));
 
@@ -63,8 +59,11 @@ const filterTabs = computed<Array<{ id: FilterId; label: string }>>(() => [
   { id: "all", label: bi("全部", "All") },
   { id: "deliver", label: bi("多版本交付", "Deliver") },
   { id: "audio", label: bi("音频命名", "Audio") },
+  { id: "ncm", label: bi("音频格式转换", "Convert") },
   { id: "camera", label: bi("摄像机编号", "Camera #") },
-  { id: "issues", label: bi("异常", "Issues") },
+  { id: "compress", label: bi("视频压制", "Compress") },
+  { id: "system", label: bi("系统", "System") },
+  { id: "issues", label: bi("仅异常", "Issues") },
 ]);
 
 function formatTime(timestamp: number): string {
@@ -123,7 +122,7 @@ function exportUnifiedLogs(): void {
       const code = entry.code ? ` [${entry.code}]` : "";
       return `[${formatTime(entry.timestamp)}] [${moduleLabelMap.value[entry.module]}] [${entry.tag}]${code} ${entry.message}`;
     });
-  const blob = new Blob([lines.join("\n") || "暂无日志记录"], {
+  const blob = new Blob([lines.join("\n") || bi("暂无日志记录", "No logs available")], {
     type: "text/plain;charset=utf-8",
   });
   const url = URL.createObjectURL(blob);
@@ -252,32 +251,26 @@ onBeforeUnmount(() => {
     <!-- Persistent 30px Global Status & Console Bar -->
     <footer class="global-status-bar">
       <div class="global-status-bar__left">
-        <span class="engine-state">
-          <span class="dot" :class="{ 'is-online': resolveOnline }" />
-          <span>{{ deliverWorkspace.initialization?.mode === "mock" ? bi("Python · 模拟", "Python · Mock") : resolveOnline ? "Python · Resolve" : bi("Python 未连接", "Python Offline") }}</span>
-        </span>
-
-        <span class="sep" aria-hidden="true">|</span>
-
-        <span class="engine-state">
-          <span class="dot" :class="{ 'is-online': props.audioEngineOnline }" />
-          <span>Node <span class="mono muted-port">4317</span></span>
-        </span>
-
-        <template v-if="latestEntry">
-          <span class="sep" aria-hidden="true">|</span>
-          <button
-            type="button"
-            class="latest-ticker"
-            :title="latestEntry.message"
-            @click="toggleDrawer"
-          >
-            <span class="glog-mod glog-mod--xs" :class="`mod-${latestEntry.module}`">
-              {{ moduleLabelMap[latestEntry.module] }}
-            </span>
-            <span class="latest-ticker__msg">{{ latestEntry.message }}</span>
-          </button>
-        </template>
+        <button
+          v-if="latestEntry"
+          type="button"
+          class="latest-ticker"
+          :title="latestEntry.message"
+          @click="toggleDrawer"
+        >
+          <span class="glog-mod glog-mod--xs" :class="`mod-${latestEntry.module}`">
+            {{ moduleLabelMap[latestEntry.module] }}
+          </span>
+          <span class="latest-ticker__msg">{{ latestEntry.message }}</span>
+        </button>
+        <button
+          v-else
+          type="button"
+          class="latest-ticker latest-ticker--idle"
+          @click="toggleDrawer"
+        >
+          <span>{{ bi("就绪 · 暂无新日志", "Ready · No recent logs") }}</span>
+        </button>
       </div>
 
       <div class="global-status-bar__right">
@@ -416,9 +409,9 @@ onBeforeUnmount(() => {
   padding: 0 4px;
   border-radius: 4px;
   background: var(--tone-danger-soft);
-  color: var(--tone-danger);
   font-size: 10px;
   font-weight: 600;
+  color: var(--tone-danger);
 }
 
 .global-drawer__actions {
@@ -504,23 +497,33 @@ onBeforeUnmount(() => {
 }
 
 .glog-mod.mod-deliver {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--mod-deliver-soft);
+  color: var(--mod-deliver);
 }
 
 .glog-mod.mod-audio {
-  background: var(--tone-success-soft);
-  color: var(--tone-success);
+  background: var(--mod-audio-soft);
+  color: var(--mod-audio);
+}
+
+.glog-mod.mod-ncm {
+  background: var(--mod-convert-soft);
+  color: var(--mod-convert);
 }
 
 .glog-mod.mod-camera {
-  background: var(--tone-warning-soft);
-  color: var(--tone-warning);
+  background: var(--mod-camera-soft);
+  color: var(--mod-camera);
+}
+
+.glog-mod.mod-compress {
+  background: var(--mod-compress-soft);
+  color: var(--mod-compress);
 }
 
 .glog-mod.mod-system {
-  background: var(--bg-surface);
-  color: var(--text-secondary);
+  background: var(--mod-system-soft);
+  color: var(--mod-system);
 }
 
 .glog-tag {
@@ -597,22 +600,8 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.engine-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-muted);
-}
-
-.dot.is-online {
-  background: var(--tone-success);
+.latest-ticker--idle {
+  color: var(--text-muted);
 }
 
 .muted-port {

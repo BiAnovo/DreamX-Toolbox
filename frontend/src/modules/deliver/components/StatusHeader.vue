@@ -70,7 +70,7 @@ const projectLabel = computed(() => workspace.initialization?.project ?? bi("未
 <style scoped lang="scss">
 .module-bar-shell {
   flex: 0 0 auto;
-  background: var(--bg-elevated);
+  background: var(--bg-canvas);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -102,10 +102,10 @@ const projectLabel = computed(() => workspace.initialization?.project ?? bi("未
   max-width: 300px;
   align-items: center;
   gap: 7px;
-  padding: 3px 10px;
+  padding: 3px 9px;
   border: 1px solid var(--border-hairline);
-  border-radius: 99px;
-  background: rgb(255 255 255 / 3.5%);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 12px;
 }
@@ -113,7 +113,7 @@ const projectLabel = computed(() => workspace.initialization?.project ?? bi("未
 .project-pill.is-offline {
   border-color: var(--tone-danger-border);
   background: var(--tone-danger-soft);
-  color: #ffb3ba;
+  color: var(--tone-danger-text);
 }
 
 .project-pill__name {
@@ -124,8 +124,8 @@ const projectLabel = computed(() => workspace.initialization?.project ?? bi("未
 
 .project-pill__mode {
   padding: 0 5px;
-  border-radius: 99px;
-  background: rgb(255 255 255 / 7%);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 10px;
@@ -137,7 +137,6 @@ const projectLabel = computed(() => workspace.initialization?.project ?? bi("未
   flex: 0 0 6px;
   border-radius: 50%;
   background: var(--tone-success);
-  box-shadow: 0 0 8px rgb(62 207 142 / 65%);
 }
 
 .status-dot.is-offline {
@@ -155,18 +154,18 @@ const projectLabel = computed(() => workspace.initialization?.project ?? bi("未
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 20px;
+  padding: 7px var(--page-px);
   border-top: 1px solid var(--border-hairline);
   font-size: 12px;
 }
 
 .topbar-notice--error {
   background: var(--tone-danger-soft);
-  color: #ffb3ba;
+  color: var(--tone-danger-text);
 }
 
 .topbar-notice--warning {
   background: var(--tone-warning-soft);
-  color: #f3c974;
+  color: var(--tone-warning);
 }
 </style>

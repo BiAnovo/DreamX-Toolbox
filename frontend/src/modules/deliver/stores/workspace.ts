@@ -179,7 +179,7 @@ export const useWorkspaceStore = defineStore("workspace", {
         title: embeddedRuntime
           ? "内置 Python 运行时已就绪"
           : "开发 Python 运行时已就绪",
-        detail: `Python ${conciseVersion(initialization.python_version)} · ${initialization.python_compatible ? "兼容性已验证" : "需要 Python 3.11"}`,
+        detail: `Python ${conciseVersion(initialization.python_version)} · ${initialization.python_compatible ? "兼容性已验证" : "需要 Python 3.x"}`,
       });
       this.recordOperationLog({
         context: "BOOT",

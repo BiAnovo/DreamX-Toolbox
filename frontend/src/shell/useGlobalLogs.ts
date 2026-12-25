@@ -2,11 +2,13 @@ import { computed, ref } from "vue";
 
 import type { BatchEvent } from "@/api/types";
 import { localizeLogMessage, localizeUserMessage } from "@/domain/log-localization";
+import { useI18n } from "@/i18n";
+import { translateConsoleText } from "@/i18n/logTranslator";
 import { useWorkspaceStore as useAudioWorkspaceStore } from "@/modules/audio/stores/workspace";
 import { useBatchStore } from "@/stores/batch";
 import { useWorkspaceStore } from "@/stores/workspace";
 
-export type GlobalLogModule = "deliver" | "audio" | "camera" | "system";
+export type GlobalLogModule = "deliver" | "audio" | "ncm" | "camera" | "compress" | "system";
 export type GlobalLogLevel = "info" | "success" | "warn" | "error";
 
 export interface UnifiedLogEntry {
@@ -82,23 +84,30 @@ export function useGlobalLogs() {
   const batchStore = useBatchStore();
   const deliverWorkspace = useWorkspaceStore();
   const audioWorkspace = useAudioWorkspaceStore();
+  const { locale } = useI18n();
 
   const entries = computed<UnifiedLogEntry[]>(() => {
+    const activeLocale = locale.value;
+    const tr = (text: string) => translateConsoleText(text, activeLocale);
+
     const deliverBatchEntries: UnifiedLogEntry[] = batchStore.logs.map((event) => {
       const code = batchErrorCode(event);
+      const rawMessage = event.failure
+        ? `${event.failure.title}：${event.failure.problem}`
+        : activeLocale === "en-US"
+          ? event.message
+          : event.level === "error"
+            ? localizeUserMessage(event.message, "批次发生错误，请查看详情。")
+            : localizeLogMessage(event.message);
       return {
         id: `deliver-batch-${event.seq}`,
         timestamp: event.timestamp ? Date.parse(event.timestamp) || Date.now() : Date.now(),
         module: "deliver",
         level: mapLevel(event.level),
         tag: normalizeTag(event.stage, "BATCH"),
-        message: event.failure
-          ? `${event.failure.title}：${event.failure.problem}`
-          : event.level === "error"
-            ? localizeUserMessage(event.message, "批次发生错误，请查看详情。")
-            : localizeLogMessage(event.message),
+        message: tr(rawMessage),
         ...(code ? { code } : {}),
-        ...(event.failure?.solution ? { hint: event.failure.solution } : {}),
+        ...(event.failure?.solution ? { hint: tr(event.failure.solution) } : {}),
       };
     });
 
@@ -108,7 +117,7 @@ export function useGlobalLogs() {
       module: "deliver",
       level: mapLevel(entry.level),
       tag: normalizeTag(entry.context, "SYNC"),
-      message: `${entry.title}：${entry.detail}`,
+      message: tr(`${entry.title}：${entry.detail}`),
     }));
 
     const audioEntries: UnifiedLogEntry[] = audioWorkspace.consoleLogs.map((entry) => ({
@@ -117,15 +126,21 @@ export function useGlobalLogs() {
       module: "audio",
       level: mapLevel(entry.level),
       tag: normalizeTag(entry.action, "AUDIO"),
-      message: entry.message,
+      message: tr(entry.message),
       ...(entry.code ? { code: entry.code } : {}),
+    }));
+
+    const translatedCustomEntries: UnifiedLogEntry[] = customLogs.value.map((entry) => ({
+      ...entry,
+      message: tr(entry.message),
+      ...(entry.hint ? { hint: tr(entry.hint) } : {}),
     }));
 
     return [
       ...deliverBatchEntries,
       ...deliverOpEntries,
       ...audioEntries,
-      ...customLogs.value,
+      ...translatedCustomEntries,
     ].sort((a, b) => b.timestamp - a.timestamp);
   });
 

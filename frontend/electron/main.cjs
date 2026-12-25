@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require("electron");
 const { spawn, execFile } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -7,7 +7,7 @@ const { sidecarEnvironment } = require("./sidecar-runtime.cjs");
 
 const HOST = "127.0.0.1";
 const SIDECAR_NAME = "resolve-mv-sidecar.exe";
-const SIDECAR_BUILD_ID = "dreamx-toolbox-2.0.0";
+const SIDECAR_BUILD_ID = "dreamx-toolbox-2.1.0";
 const STARTUP_TIMEOUT_MS = 30_000;
 const HEALTH_PATH = "/api/maintenance/status";
 const NODE_SERVICE_PORT = Number(process.env.WORKBENCH_RUNTIME_PORT || 4317);
@@ -370,6 +370,79 @@ ipcMain.handle("dreamx:pick-directory", async (_event, initialDir) => {
     return { cancelled: true, path: null };
   }
   return { cancelled: false, path: result.filePaths[0] };
+});
+
+ipcMain.handle("dreamx:pick-video-files", async () => {
+  const options = {
+    title: "选择要压制的视频文件",
+    properties: ["openFile", "multiSelections"],
+    filters: [
+      { name: "视频文件", extensions: ["mp4", "mov", "mkv", "mxf", "avi", "webm", "m4v", "ts"] },
+      { name: "所有文件", extensions: ["*"] },
+    ],
+  };
+  const result = mainWindow && !mainWindow.isDestroyed()
+    ? await dialog.showOpenDialog(mainWindow, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+    return { cancelled: true, paths: [] };
+  }
+  return { cancelled: false, paths: result.filePaths };
+});
+
+ipcMain.handle("dreamx:save-files-to-directory", async (_event, payload) => {
+  const targetDir = typeof payload?.directory === "string" ? payload.directory.trim() : "";
+  const files = Array.isArray(payload?.files) ? payload.files : [];
+  if (!targetDir) {
+    return { cancelled: true, directory: "", savedCount: 0, savedPaths: [], errors: [] };
+  }
+
+  fs.mkdirSync(targetDir, { recursive: true });
+  const savedPaths = [];
+  const errors = [];
+
+  for (const item of files) {
+    const rawName = typeof item?.name === "string" ? item.name : "";
+    const safeName = path.basename(rawName).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim();
+    if (!safeName || !item?.bytes) {
+      errors.push({ name: rawName || "(unknown)", error: "Invalid file payload" });
+      savedPaths.push("");
+      continue;
+    }
+
+    try {
+      const ext = path.extname(safeName);
+      const stem = ext ? safeName.slice(0, -ext.length) : safeName;
+      let candidate = path.join(targetDir, safeName);
+      let suffix = 1;
+      while (fs.existsSync(candidate)) {
+        candidate = path.join(targetDir, `${stem} (${suffix})${ext}`);
+        suffix += 1;
+      }
+      const buffer = Buffer.from(item.bytes);
+      fs.writeFileSync(candidate, buffer);
+      savedPaths.push(candidate);
+    } catch (error) {
+      errors.push({ name: safeName, error: error instanceof Error ? error.message : String(error) });
+      savedPaths.push("");
+    }
+  }
+
+  return {
+    cancelled: false,
+    directory: targetDir,
+    savedCount: savedPaths.filter(Boolean).length,
+    savedPaths,
+    errors,
+  };
+});
+
+ipcMain.handle("dreamx:open-path", async (_event, targetPath) => {
+  if (typeof targetPath !== "string" || !targetPath.trim()) {
+    return { ok: false, error: "路径为空" };
+  }
+  const errMsg = await shell.openPath(targetPath.trim());
+  return errMsg ? { ok: false, error: errMsg } : { ok: true };
 });
 
 ipcMain.handle("dreamx:ensure-node-service", async () => {

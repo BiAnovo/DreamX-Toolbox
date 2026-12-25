@@ -91,7 +91,7 @@ html[data-theme="light"] .audio-modal-backdrop {
   justify-content: space-between;
   gap: 16px;
   padding: 0 20px;
-  background: var(--bg-elevated);
+  background: var(--bg-canvas);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -209,7 +209,7 @@ html[data-theme="light"] .audio-modal-backdrop {
 }
 
 .audio-module-scope .btn-accent-soft:hover:not(:disabled) {
-  background: rgb(94 158 255 / 22%);
+  background: var(--accent-soft-hover);
 }
 
 .audio-module-scope .btn-cta,
@@ -810,7 +810,7 @@ html[data-theme="light"] .audio-module-scope .seg-chip.is-primary-desc {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--cta-text);
   cursor: pointer;
   transition: all 110ms ease;
   padding: 0;
@@ -830,7 +830,7 @@ html[data-theme="light"] .audio-module-scope .seg-chip.is-primary-desc {
   width: 7px;
   height: 2px;
   border-radius: 1px;
-  background: #ffffff;
+  background: var(--cta-text);
 }
 
 /* Gridless Audio Row */
@@ -850,19 +850,19 @@ html[data-theme="light"] .audio-module-scope .seg-chip.is-primary-desc {
 }
 
 .audio-module-scope .audio-row.is-selected {
-  background: rgb(94 158 255 / 5.5%);
+  background: var(--accent-soft);
 }
 
 .audio-module-scope .audio-row.is-selected:hover {
-  background: rgb(94 158 255 / 9%);
+  background: var(--accent-soft-hover);
 }
 
 .audio-module-scope .audio-row.is-conflict {
-  background: rgb(239 91 103 / 4.5%);
+  background: var(--tone-danger-soft);
 }
 
 .audio-module-scope .audio-row.is-playing {
-  background: rgb(94 158 255 / 7.5%);
+  background: var(--accent-soft);
 }
 
 .audio-module-scope .row-play-progress {
@@ -870,38 +870,43 @@ html[data-theme="light"] .audio-module-scope .seg-chip.is-primary-desc {
   left: 0;
   bottom: 0;
   height: 2px;
-  background: var(--accent);
+  background: var(--brand-gradient);
   pointer-events: none;
   transition: width 90ms linear;
 }
 
-/* Crisp Rounded-Square Play/Pause Audition Button (6px) */
+/* Borderless Ghost Play/Pause Audition Button (Unified with Audio Converter) */
 .audio-module-scope .play-btn {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  border-radius: 6px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   cursor: pointer;
-  transition: all 120ms ease;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
 }
 
 .audio-module-scope .play-btn:hover:not(:disabled) {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.audio-module-scope .audio-row.is-playing .play-btn {
   border-color: var(--accent-border);
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.audio-module-scope .audio-row.is-playing .play-btn {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #ffffff;
+.audio-module-scope .play-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .audio-module-scope .row-main {

@@ -1009,8 +1009,8 @@ onUnmounted(() => {
               :disabled="isBusy"
               @click.stop="workspaceStore.togglePlay('pending', item.id)"
             >
-              <Pause v-if="workspaceStore.playingPendingId === item.id" :size="11" fill="currentColor" />
-              <Play v-else :size="11" fill="currentColor" />
+              <Pause v-if="workspaceStore.playingPendingId === item.id" :size="13" />
+              <Play v-else :size="13" />
             </button>
 
             <div class="row-main">
@@ -1161,8 +1161,8 @@ onUnmounted(() => {
               :disabled="isBusy"
               @click.stop="workspaceStore.togglePlay('processed', item.id)"
             >
-              <Pause v-if="workspaceStore.playingProcessedId === item.id" :size="11" fill="currentColor" />
-              <Play v-else :size="11" fill="currentColor" />
+              <Pause v-if="workspaceStore.playingProcessedId === item.id" :size="13" />
+              <Play v-else :size="13" />
             </button>
 
             <div class="row-main">

@@ -432,9 +432,9 @@ async function retryFailed(): Promise<void> {
 .split-sync {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 2.6%);
+  background: var(--bg-surface);
 }
 
 .split-sync__main {
@@ -450,15 +450,8 @@ async function retryFailed(): Promise<void> {
   border-radius: 0 5px 5px 0;
 }
 
-.cta-badge {
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: rgb(12 13 16 / 14%);
-  font-size: 11px;
-}
-
 .studio-btn--cta:disabled .cta-badge {
-  background: rgb(255 255 255 / 7%);
+  background: var(--bg-disabled);
 }
 
 .is-spin {

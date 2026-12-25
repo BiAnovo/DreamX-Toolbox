@@ -77,7 +77,7 @@ label[for] {
 }
 
 :focus-visible {
-  outline: 2px solid rgb(94 158 255 / 72%);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -91,6 +91,20 @@ label[for] {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Global invisible SVG gradient container for DreamX gradient vector icons */
+.dx-svg-defs {
+  position: fixed;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Apply DreamX brand gradient to Naive UI switches when checked in brand palette */
+html:not([data-palette="mono"]) .n-switch.n-switch--active .n-switch__rail {
+  background: var(--brand-gradient) !important;
 }
 
 /* Recovery fallback shell */
@@ -176,8 +190,9 @@ label[for] {
   font-family: var(--font-mono);
 }
 
-/* Shared Studio UI Primitives */
-.studio-btn {
+/* Shared Studio UI Primitives (Unified across Dark/Light × Blue/Mono) */
+.studio-btn,
+.dx-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -195,73 +210,167 @@ label[for] {
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
 }
 
-.studio-btn:disabled {
+.studio-btn:disabled,
+.dx-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
 }
 
-.studio-btn--ghost:hover:not(:disabled) {
-  background: rgb(255 255 255 / 5.5%);
+.studio-btn--sm,
+.dx-btn--sm {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.studio-btn--ghost:hover:not(:disabled),
+.dx-btn--ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
   color: var(--text-primary);
 }
 
-.studio-btn--subtle {
+.studio-btn--subtle,
+.dx-btn--subtle {
   border-color: var(--border-subtle);
   background: var(--bg-surface);
   color: var(--text-primary);
 }
 
-.studio-btn--subtle:hover:not(:disabled) {
+.studio-btn--subtle:hover:not(:disabled),
+.dx-btn--subtle:hover:not(:disabled) {
   border-color: var(--border-strong);
   background: var(--bg-hover);
 }
 
-.studio-btn--accent {
+.studio-btn--accent,
+.dx-btn--accent {
   border-color: var(--accent-border);
   background: var(--accent-soft);
-  color: #a6caff;
+  color: var(--accent-text);
 }
 
-.studio-btn--accent:hover:not(:disabled) {
-  background: rgb(94 158 255 / 22%);
-  color: #d2e5ff;
+.studio-btn--accent:hover:not(:disabled),
+.dx-btn--accent:hover:not(:disabled) {
+  background: var(--accent-soft-hover);
+  color: var(--accent-hover);
 }
 
-.studio-btn--danger {
+.studio-btn--danger,
+.dx-btn--danger {
   border-color: var(--tone-danger-border);
   background: var(--tone-danger-soft);
-  color: #ff949e;
+  color: var(--tone-danger-text);
 }
 
-.studio-btn--danger:hover:not(:disabled) {
-  background: rgb(239 91 103 / 22%);
-  color: #ffb8bf;
+.studio-btn--danger:hover:not(:disabled),
+.dx-btn--danger:hover:not(:disabled) {
+  background: var(--tone-danger-soft-hover);
+  color: var(--tone-danger);
 }
 
-.studio-btn--cta {
+.studio-btn--cta,
+.dx-btn--cta {
   height: 32px;
   padding: 0 14px;
   border-color: transparent;
   background: var(--cta-bg);
   color: var(--cta-text);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 40%), inset 0 1px 0 rgb(255 255 255 / 70%);
+  box-shadow: var(--cta-shadow);
 }
 
-.studio-btn--cta:hover:not(:disabled) {
+.studio-btn--cta:hover:not(:disabled),
+.dx-btn--cta:hover:not(:disabled) {
   background: var(--cta-hover);
   transform: translateY(-0.5px);
 }
 
-.studio-btn--cta:disabled {
+.studio-btn--cta:disabled,
+.dx-btn--cta:disabled {
   opacity: 1;
-  background: rgb(255 255 255 / 7%);
+  background: var(--bg-disabled);
   color: var(--text-muted);
   box-shadow: none;
 }
 
-/* Soft translucent input — blends naturally into dark cards & popovers */
-.studio-input {
+.cta-badge {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--cta-badge-bg);
+  font-size: 11px;
+}
+
+/* Unified 26×26 Borderless Ghost Icon Button */
+.dx-icon-btn {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.dx-icon-btn:hover:not(:disabled) {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.dx-icon-btn.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dx-icon-btn.is-active svg {
+  stroke: var(--brand-icon-stroke);
+}
+
+.dx-icon-btn--danger:hover:not(:disabled) {
+  border-color: var(--tone-danger-border);
+  background: var(--tone-danger-soft);
+  color: var(--tone-danger);
+}
+
+.dx-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Unified Config Ribbon & Field Layout */
+.dx-ribbon {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px var(--page-px);
+  border-bottom: 1px solid var(--border-hairline);
+  background: transparent;
+}
+
+.dx-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dx-field > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Soft translucent input — blends naturally into dark cards & light workspaces */
+.studio-input,
+.dx-input {
   width: 100%;
   height: 30px;
   padding: 0 10px;
@@ -274,33 +383,39 @@ label[for] {
   transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.studio-input--mono {
+.studio-input--mono,
+.dx-input--mono {
   font-family: var(--font-mono);
   font-size: 12px;
 }
 
-.studio-input::placeholder {
+.studio-input::placeholder,
+.dx-input::placeholder {
   color: var(--text-muted);
 }
 
-.studio-input:hover:not(:disabled) {
+.studio-input:hover:not(:disabled),
+.dx-input:hover:not(:disabled) {
   border-color: var(--border-strong);
   background: var(--bg-input-hover);
 }
 
-.studio-input:focus {
+.studio-input:focus,
+.dx-input:focus {
   outline: none;
-  border-color: rgb(94 158 255 / 55%);
+  border-color: var(--accent-border);
   background: var(--bg-input-focus);
-  box-shadow: 0 0 0 2px rgb(94 158 255 / 16%);
+  box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
-.studio-input.is-error {
+.studio-input.is-error,
+.dx-input.is-error {
   border-color: var(--tone-danger-border);
-  background: rgb(239 91 103 / 7%);
+  background: var(--tone-danger-soft);
 }
 
-.studio-input:disabled {
+.studio-input:disabled,
+.dx-input:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }

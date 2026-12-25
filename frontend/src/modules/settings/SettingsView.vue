@@ -1,17 +1,26 @@
 <script setup lang="ts">
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  AudioLines,
+  Camera,
   CheckCircle2,
   ClipboardCopy,
   Cpu,
+  Disc3,
   Download,
   FileText,
+  FileVideo,
   Film,
   FolderOpen,
   Globe,
+  GripVertical,
   History,
   Info,
+  Layers,
   Moon,
+  PanelLeft,
   RefreshCw,
   RotateCcw,
   Sun,
@@ -20,7 +29,7 @@ import {
   X,
   XCircle,
 } from "@lucide/vue";
-import { NModal, NSelect } from "naive-ui";
+import { NModal, NSelect, NSwitch, NTooltip } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
 
 import { api } from "@/api/client";
@@ -32,6 +41,11 @@ import {
   useGlobalLogs,
 } from "@/shell/useGlobalLogs";
 import { useTheme } from "@/shell/useTheme";
+import {
+  type DropPosition,
+  useWorkspaceOrder,
+  type WorkspaceNavId,
+} from "@/shell/useWorkspaceOrder";
 import { useWorkspaceStore } from "@/stores/workspace";
 
 interface DiscoveredPython {
@@ -95,9 +109,95 @@ const emit = defineEmits<{
 
 const workspace = useWorkspaceStore();
 const feedback = useAppFeedback();
-const { isDark, setTheme } = useTheme();
+const { isDark, isMono, setTheme, setPalette } = useTheme();
 const { locale, bi, setLocale } = useI18n();
 const { entries: globalLogEntries, clearAll: clearGlobalLogs } = useGlobalLogs();
+const {
+  order: workspaceOrder,
+  isCustomized: isSidebarCustomized,
+  isHidden: isWorkspaceHidden,
+  isLastVisible: isLastVisibleWorkspace,
+  setVisible: setWorkspaceVisible,
+  moveItem: moveWorkspaceItem,
+  stepItem: stepWorkspaceItem,
+  resetOrder: resetWorkspaceLayout,
+} = useWorkspaceOrder();
+
+const sidebarDraggingId = ref<WorkspaceNavId | null>(null);
+const sidebarDropTargetId = ref<WorkspaceNavId | null>(null);
+const sidebarDropPosition = ref<DropPosition>("before");
+
+const workspaceModuleMeta = computed<
+  Record<WorkspaceNavId, { label: string; desc: string }>
+>(() => ({
+  deliver: {
+    label: bi("多版本交付", "Multi-Version Deliver"),
+    desc: bi("DaVinci Resolve 多时间线矩阵批量出片", "Resolve multi-timeline batch deliver matrix"),
+  },
+  audio: {
+    label: bi("音频批量命名", "Audio Batch Rename"),
+    desc: bi("音频导入分类、试听转码与规范重命名", "Classify, preview, and batch rename audio clips"),
+  },
+  ncm: {
+    label: bi("音频格式转换", "Audio Format Converter"),
+    desc: bi("纯本地无损解锁 NCM / QMC / MFLAC / MGG 加密音频", "Local lossless unlock for NCM / QMC / MFLAC / MGG"),
+  },
+  camera: {
+    label: bi("摄像机编号", "Camera #"),
+    desc: bi("媒体池 Camera # 机位号智能解析与批写入", "Smart Media Pool Camera # parser & batch tagger"),
+  },
+  compress: {
+    label: bi("视频压制", "Video Compress"),
+    desc: bi("只降不升批量转码瘦身与安全替换", "Downscale-only batch transcode & safe replace"),
+  },
+}));
+
+function clearSidebarDrag(): void {
+  sidebarDraggingId.value = null;
+  sidebarDropTargetId.value = null;
+}
+
+function handleSidebarDragStart(event: DragEvent, id: WorkspaceNavId): void {
+  sidebarDraggingId.value = id;
+  sidebarDropTargetId.value = null;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", id);
+  }
+}
+
+function handleSidebarDragOver(event: DragEvent, targetId: WorkspaceNavId): void {
+  if (!sidebarDraggingId.value || sidebarDraggingId.value === targetId) return;
+  event.preventDefault();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "move";
+  }
+  const el = event.currentTarget as HTMLElement | null;
+  if (el) {
+    const rect = el.getBoundingClientRect();
+    const midY = rect.top + rect.height / 2;
+    const fromIndex = workspaceOrder.value.indexOf(sidebarDraggingId.value);
+    const targetIndex = workspaceOrder.value.indexOf(targetId);
+    sidebarDropPosition.value = fromIndex > targetIndex
+      ? (event.clientY <= midY ? "before" : "after")
+      : (event.clientY < midY ? "before" : "after");
+  }
+  sidebarDropTargetId.value = targetId;
+}
+
+function handleSidebarDrop(event: DragEvent, targetId: WorkspaceNavId): void {
+  event.preventDefault();
+  const fromId = sidebarDraggingId.value;
+  if (fromId && fromId !== targetId) {
+    moveWorkspaceItem(fromId, targetId, sidebarDropPosition.value);
+  }
+  clearSidebarDrag();
+}
+
+function handleResetSidebarLayout(): void {
+  resetWorkspaceLayout();
+  feedback.message.success(bi("已恢复默认侧边栏排序与显示状态", "Restored default sidebar order & visibility"));
+}
 
 const activeTab = ref<SettingsTabId>("runtime");
 const envInfo = ref<SystemEnvironment | null>(null);
@@ -110,7 +210,7 @@ const exportingBundle = ref(false);
 const pythonRestartNeeded = ref(false);
 const logFilter = ref<MaintenanceFilterId>("all");
 
-const appVersion = "2.0.0";
+const appVersion = "2.1.0";
 const localOrigin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8766";
 const pythonOnline = computed(() => Boolean(envInfo.value || workspace.ready || workspace.initialization?.connected));
 const selectedPythonValue = computed(() => envInfo.value?.python_custom_executable || "");
@@ -130,7 +230,9 @@ const filteredMaintenanceLogs = computed(() => {
 const moduleLabelMap = computed<Record<GlobalLogModule, string>>(() => ({
   deliver: bi("交付", "Deliver"),
   audio: bi("音频", "Audio"),
+  ncm: bi("格式转换", "Convert"),
   camera: bi("机位", "Cam"),
+  compress: bi("压制", "Compress"),
   system: bi("系统", "Sys"),
 }));
 
@@ -138,7 +240,9 @@ const maintenanceFilterTabs = computed<Array<{ id: MaintenanceFilterId; label: s
   { id: "all", label: bi("全部", "All") },
   { id: "deliver", label: bi("交付", "Deliver") },
   { id: "audio", label: bi("音频", "Audio") },
+  { id: "ncm", label: bi("格式转换", "Convert") },
   { id: "camera", label: bi("机位", "Camera") },
+  { id: "compress", label: bi("压制", "Compress") },
   { id: "system", label: bi("系统", "System") },
   { id: "issues", label: bi("仅异常", "Issues") },
 ]);
@@ -191,9 +295,78 @@ const pythonSelectOptions = computed(() => {
 
 const releaseNotes = computed(() => [
   {
+    version: "v2.1.0",
+    date: "2026-12-23",
+    badge: bi("当前版本", "Current"),
+    title: bi(
+      "新增「视频压制」「音频格式转换」与统一 DreamX 设计系统",
+      "Video Compress, Audio Format Converter & Unified DreamX Design System",
+    ),
+    groups: [
+      {
+        kind: "feat" as const,
+        label: bi("新增", "Added"),
+        items: [
+          bi(
+            "新增「视频压制（DreamX Compress）」工作台：支持多选文件、递归导入文件夹、ffprobe 体检与严格「只降不升」分辨率/帧率封顶转码，内置 4 套通用预设、单条试压、并发调度与安全原子替换。",
+            "Added Video Compress (DreamX Compress) workbench with multi-file/folder import, ffprobe inspection, strict downscale-only resolution/FPS caps, 4 presets, single-clip test, concurrent workers, and atomic replacement.",
+          ),
+          bi(
+            "新增「音频格式转换」工作台：纯本地无损解锁网易云 .ncm 与 QQ 音乐 .qmc / .mflac / .mgg 加密音频，支持封面与元数据解析、行内试听进度条、吸底可拖拽播放器及一键导出目录。",
+            "Added Audio Format Converter workbench for local lossless unlocking of NetEase .ncm and QQ Music .qmc / .mflac / .mgg files with metadata/cover parsing, inline progress, scrubbable mini player, and batch folder export.",
+          ),
+          bi(
+            "摄像机编号升级「傻瓜式机位规则解析」：粘贴或拖入样例文件名即可自动推断机位正则并点击片段直选，保留可折叠的高级正则面板。",
+            "Upgraded Camera # with smart sample-filename rule parsing: paste or drop a clip filename to auto-infer regex and pick tokens directly, with a collapsible advanced regex editor.",
+          ),
+          bi(
+            "引入 DreamX 2×2 主题体系（深色/浅色 × DreamX 品牌渐变/深邃黑白灰）：顶栏支持一键切换配色，全站矢量图标与核心控件统一采用品牌对角渐变与高对比中性画布。",
+            "Introduced 2×2 theme matrix (Dark/Light × DreamX Brand Gradient / Deep Monochrome) with a topbar palette switcher, neutral flat surfaces, and brand-gradient SVG icons.",
+          ),
+        ],
+      },
+      {
+        kind: "improve" as const,
+        label: bi("优化", "Improved"),
+        items: [
+          bi(
+            "工作区侧边栏锁定为纯点击导航防误触；在「环境与设置 → 通用偏好」新增工作区侧边栏管理（拖拽排序、上下微调、模块显隐开关与一键恢复默认）。",
+            "Locked the left sidebar to click-only navigation and added drag-reorder, step arrows, show/hide toggles, and reset controls under Settings → Preferences.",
+          ),
+          bi(
+            "统一音频批量命名与音频格式转换的无痕播放按钮与渐变进度条；优化右下角通知浮层底边距，彻底避免遮挡 30px 全局状态栏。",
+            "Unified borderless ghost play buttons and gradient playback progress across audio tools, and lifted notification toasts above the 30px global status bar.",
+          ),
+          bi(
+            "精简顶栏与底栏布局，新增 Electron 原生视频多选与格式转换导出 IPC，并沉淀设计系统规范（docs/DESIGN_SYSTEM.md）与版本更新原则（docs/VERSIONING.md）。",
+            "Decluttered chrome bars, added native Electron video/export IPC dialogs, and documented the design system (docs/DESIGN_SYSTEM.md) and versioning policy (docs/VERSIONING.md).",
+          ),
+        ],
+      },
+      {
+        kind: "fix" as const,
+        label: bi("修复", "Fixed"),
+        items: [
+          bi(
+            "修复中英文双语切换问题：新增全局日志实时翻译器，解决英文模式（EN）下底部日志台、维护日志、导出空日志提示及顶栏语言切换 Tooltip 仍残留中文的问题。",
+            "Fixed ZH/EN i18n gaps: added reactive console log translation so the global console, maintenance logs, empty-log export text, and language switcher tooltip stay fully localized in English mode.",
+          ),
+          bi(
+            "修复内置 Node 音频服务启动竞态与 stdio 缓冲阻塞，支持通过 IPC 自动自愈拉起并在 401 鉴权失效时自动刷新 Token；修复后端离线时摄像机预览空响应体导致的 JSON 解析报错。",
+            "Fixed embedded Node audio runtime startup race and stdio backpressure with IPC auto-heal and 401 token refresh, and guarded empty error responses in Camera # preview.",
+          ),
+          bi(
+            "修正 Python 运行时初始化日志中的版本兼容文案，统一显示为通用的 Python 3.x 要求。",
+            "Fixed Python runtime compatibility log copy to display the generic Python 3.x requirement instead of hardcoded 3.11.",
+          ),
+        ],
+      },
+    ],
+  },
+  {
     version: "v2.0.0",
     date: "2026-12-22",
-    badge: bi("当前版本", "Current"),
+    badge: bi("大版本", "Major"),
     title: bi("DreamX Toolbox 统一工作台正式版", "DreamX Toolbox Unified Studio Release"),
     groups: [
       {
@@ -849,6 +1022,136 @@ onMounted(() => {
                   </button>
                 </div>
               </div>
+
+              <div class="kv-row">
+                <div class="kv-label">
+                  <span>{{ bi("主题配色", "Accent Palette") }}</span>
+                  <small>{{ bi("在 DreamX 品牌靛蓝夜空与零色偏深邃黑白灰之间一键切换", "Switch between DreamX Brand Indigo-Blue and deep neutral Monochrome") }}</small>
+                </div>
+                <div class="pref-segmented">
+                  <button
+                    type="button"
+                    class="pref-seg-btn"
+                    :class="{ 'is-active': !isMono }"
+                    @click="setPalette('blue')"
+                  >
+                    <span class="swatch-dot swatch-dot--blue" aria-hidden="true" />
+                    <span>{{ bi("DreamX 蓝", "DreamX Blue") }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="pref-seg-btn"
+                    :class="{ 'is-active': isMono }"
+                    @click="setPalette('mono')"
+                  >
+                    <span class="swatch-dot swatch-dot--mono" aria-hidden="true" />
+                    <span>{{ bi("深邃黑白灰", "Monochrome") }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="setting-card">
+            <div class="card-head">
+              <div class="card-head__title">
+                <PanelLeft :size="15" class="card-icon" />
+                <strong>{{ bi("工作区侧边栏", "Workspace Sidebar") }}</strong>
+              </div>
+              <button
+                type="button"
+                class="studio-btn studio-btn--ghost sidebar-reset-btn"
+                :disabled="!isSidebarCustomized"
+                @click="handleResetSidebarLayout"
+              >
+                <RotateCcw :size="12" />
+                <span>{{ bi("恢复默认", "Reset Default") }}</span>
+              </button>
+            </div>
+
+            <p class="sidebar-pref-desc">
+              {{ bi("拖拽条目或点击上下箭头调整左侧工作区顺序，也可隐藏暂不使用的模块；更改实时生效且自动保存。", "Drag rows or use arrows to reorder workspace modules, or hide unused ones. Changes apply immediately.") }}
+            </p>
+
+            <div class="sidebar-sort-list" role="list">
+              <div
+                v-for="(id, index) in workspaceOrder"
+                :key="id"
+                role="listitem"
+                class="sidebar-sort-row"
+                :class="{
+                  'is-hidden': isWorkspaceHidden(id),
+                  'is-dragging': sidebarDraggingId === id,
+                  'is-drop-before': sidebarDropTargetId === id && sidebarDropPosition === 'before',
+                  'is-drop-after': sidebarDropTargetId === id && sidebarDropPosition === 'after',
+                }"
+                :data-pref-nav-id="id"
+                draggable="true"
+                @dragstart="handleSidebarDragStart($event, id)"
+                @dragover="handleSidebarDragOver($event, id)"
+                @drop="handleSidebarDrop($event, id)"
+                @dragend="clearSidebarDrag"
+              >
+                <span class="sidebar-sort-row__grip" aria-hidden="true">
+                  <GripVertical :size="14" />
+                </span>
+
+                <span class="sidebar-sort-row__icon" aria-hidden="true">
+                  <Layers v-if="id === 'deliver'" :size="15" />
+                  <AudioLines v-else-if="id === 'audio'" :size="15" />
+                  <Disc3 v-else-if="id === 'ncm'" :size="15" />
+                  <Camera v-else-if="id === 'camera'" :size="15" />
+                  <FileVideo v-else :size="15" />
+                </span>
+
+                <div class="sidebar-sort-row__copy">
+                  <div class="sidebar-sort-row__name">
+                    <span>{{ workspaceModuleMeta[id].label }}</span>
+                    <span v-if="isWorkspaceHidden(id)" class="hidden-pill">
+                      {{ bi("已隐藏", "Hidden") }}
+                    </span>
+                  </div>
+                  <small>{{ workspaceModuleMeta[id].desc }}</small>
+                </div>
+
+                <div class="sidebar-sort-row__controls">
+                  <button
+                    type="button"
+                    class="sort-step-btn"
+                    :disabled="index === 0"
+                    :aria-label="bi(`上移 ${workspaceModuleMeta[id].label}`, `Move ${workspaceModuleMeta[id].label} up`)"
+                    @click="stepWorkspaceItem(id, -1)"
+                  >
+                    <ArrowUp :size="13" />
+                  </button>
+                  <button
+                    type="button"
+                    class="sort-step-btn"
+                    :disabled="index === workspaceOrder.length - 1"
+                    :aria-label="bi(`下移 ${workspaceModuleMeta[id].label}`, `Move ${workspaceModuleMeta[id].label} down`)"
+                    @click="stepWorkspaceItem(id, 1)"
+                  >
+                    <ArrowDown :size="13" />
+                  </button>
+
+                  <NTooltip
+                    placement="top"
+                    :disabled="!isLastVisibleWorkspace(id)"
+                  >
+                    <template #trigger>
+                      <span class="sort-switch-wrap">
+                        <NSwitch
+                          size="small"
+                          :value="!isWorkspaceHidden(id)"
+                          :disabled="isLastVisibleWorkspace(id)"
+                          @update:value="(val) => setWorkspaceVisible(id, val)"
+                        />
+                      </span>
+                    </template>
+                    {{ bi("至少保留 1 个显示的工作区模块", "Keep at least 1 visible module") }}
+                  </NTooltip>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -865,7 +1168,7 @@ onMounted(() => {
               <div class="kv-row">
                 <div class="kv-label">
                   <span>{{ bi("产品版本", "Version") }}</span>
-                  <small>{{ bi("DreamX 后期自动化统一工具箱（多版本交付 · 音频命名 · 摄像机编号）", "DreamX Post-Production Automation Suite (Deliver · Audio · Camera #)") }}</small>
+                  <small>{{ bi("DreamX 后期自动化统一工具箱（多版本交付 · 音频命名 · 音频格式转换 · 摄像机编号 · 视频压制）", "DreamX Post-Production Suite (Deliver · Audio · Converter · Camera # · Compress)") }}</small>
                 </div>
                 <span class="kv-value mono">DreamX Toolbox v{{ appVersion }}</span>
               </div>
@@ -1280,6 +1583,7 @@ onMounted(() => {
 
 .card-icon {
   color: var(--accent);
+  stroke: var(--brand-icon-stroke);
 }
 
 .card-head__note {
@@ -1541,23 +1845,221 @@ onMounted(() => {
 }
 
 .mlog-mod.mod-deliver {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--mod-deliver-soft);
+  color: var(--mod-deliver);
 }
 
 .mlog-mod.mod-audio {
-  background: var(--tone-success-soft);
-  color: var(--tone-success);
+  background: var(--mod-audio-soft);
+  color: var(--mod-audio);
+}
+
+.mlog-mod.mod-ncm {
+  background: var(--mod-convert-soft);
+  color: var(--mod-convert);
 }
 
 .mlog-mod.mod-camera {
-  background: var(--tone-warning-soft);
-  color: var(--tone-warning);
+  background: var(--mod-camera-soft);
+  color: var(--mod-camera);
+}
+
+.mlog-mod.mod-compress {
+  background: var(--mod-compress-soft);
+  color: var(--mod-compress);
 }
 
 .mlog-mod.mod-system {
+  background: var(--mod-system-soft);
+  color: var(--mod-system);
+}
+
+.swatch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.swatch-dot--blue {
+  background: linear-gradient(135deg, #8b5cf6 0%, #4f46e5 52%, #2563eb 100%);
+}
+
+.swatch-dot--mono {
+  background: linear-gradient(135deg, var(--text-primary) 50%, var(--text-muted) 50%);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.sidebar-reset-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.sidebar-pref-desc {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sidebar-sort-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-sort-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
   background: var(--bg-surface);
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.sidebar-sort-row:hover {
+  border-color: var(--border-subtle);
+  background: var(--bg-hover);
+}
+
+.sidebar-sort-row.is-hidden {
+  opacity: 0.56;
+}
+
+.sidebar-sort-row.is-dragging {
+  opacity: 0.35;
+}
+
+.sidebar-sort-row.is-drop-before::before,
+.sidebar-sort-row.is-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.sidebar-sort-row.is-drop-before::before {
+  top: -4px;
+}
+
+.sidebar-sort-row.is-drop-after::after {
+  bottom: -4px;
+}
+
+.sidebar-sort-row__grip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  cursor: grab;
+}
+
+.sidebar-sort-row.is-dragging .sidebar-sort-row__grip {
+  cursor: grabbing;
+}
+
+.sidebar-sort-row__icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--accent);
+}
+
+.sidebar-sort-row__icon :deep(svg) {
+  stroke: var(--brand-icon-stroke);
+}
+
+.sidebar-sort-row.is-hidden .sidebar-sort-row__icon {
+  color: var(--text-muted);
+}
+
+.sidebar-sort-row.is-hidden .sidebar-sort-row__icon :deep(svg) {
+  stroke: currentcolor;
+}
+
+.sidebar-sort-row__copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-sort-row__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.sidebar-sort-row__copy small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-pill {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.sidebar-sort-row__controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.sort-step-btn {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
   color: var(--text-secondary);
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.sort-step-btn:hover:not(:disabled) {
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.sort-step-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.sort-switch-wrap {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
 }
 
 .mlog-tag {

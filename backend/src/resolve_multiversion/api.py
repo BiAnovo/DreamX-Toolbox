@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import atexit
+from contextlib import asynccontextmanager
 import json
 import os
 import secrets
@@ -65,6 +67,14 @@ from .models import (
     VersionId,
 )
 from .profile_store import ProfileStore, ProfileStoreError
+from .runtime_registry import register_runtime, unregister_runtime
+from .compress_service import (
+    CompressBatchManager,
+    CompressJobCreateRequest,
+    ScanMediaRequest,
+    detect_ffmpeg_capabilities,
+    scan_media_paths,
+)
 from .startup_diagnostics import STARTUP_DIAGNOSTIC_FILE
 from .timeline_service import TimelineService
 
@@ -110,6 +120,7 @@ class ApiState:
             reserve_batch=self.jobs.reserve_batch,
             release_batch=self.jobs.release_batch,
         )
+        self.compress = CompressBatchManager()
 
     def _execute_batch_item(self, request: BatchExecutionRequest) -> ExecutionResult:
         work_dir = self.runtime_root / "work" / request.batch_id / request.item_id
@@ -183,7 +194,42 @@ class ApiState:
 WEB_ROOT = Path(__file__).with_name("web")
 state = ApiState()
 manager = state.jobs  # Backward-compatible import used by existing integrations.
-app = FastAPI(title="Resolve Multi-Version Export")
+
+
+def _configured_runtime_port() -> int | None:
+    raw = os.environ.get("RESOLVE_MV_PORT", "").strip()
+    if not raw:
+        return None
+    try:
+        port = int(raw)
+    except ValueError:
+        return None
+    return port if 1 <= port <= 65535 else None
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    port = _configured_runtime_port()
+    registered = False
+    if port is not None and os.environ.get("RESOLVE_MV_DISABLE_RUNTIME_REGISTRY") != "1":
+        try:
+            register_runtime(
+                port=port,
+                instance_id=state.instance_id,
+                build_id=os.environ.get("RESOLVE_MV_BUILD_ID"),
+            )
+            registered = True
+            atexit.register(unregister_runtime, instance_id=state.instance_id)
+        except OSError:
+            registered = False
+    try:
+        yield
+    finally:
+        if registered:
+            unregister_runtime(instance_id=state.instance_id)
+
+
+app = FastAPI(title="Resolve Multi-Version Export", lifespan=_lifespan)
 app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=["127.0.0.1", "localhost", "[::1]", "testserver"],
@@ -394,14 +440,16 @@ def timelines(
 def _apply_audio_role_mappings(
     project_id: str,
     applications: list[AudioRoleMappingApplication],
+    api_state: ApiState | None = None,
 ) -> list[TimelineSummary]:
-    if state.jobs.is_busy() or state.batches.is_busy():
+    target = api_state or state
+    if target.jobs.is_busy() or target.batches.is_busy():
         raise HTTPException(status_code=409, detail="Resolve is busy; audio role naming is unavailable")
-    with state.operation_lock:
-        if state.jobs.is_busy() or state.batches.is_busy():
+    with target.operation_lock:
+        if target.jobs.is_busy() or target.batches.is_busy():
             raise HTTPException(status_code=409, detail="Resolve is busy; audio role naming is unavailable")
         timeline_ids = tuple(dict.fromkeys(application.timeline_id for application in applications))
-        inventory = state.timelines.inspect_selected(
+        inventory = target.timelines.inspect_selected(
             project_id,
             timeline_ids,
             include_internal=True,
@@ -432,13 +480,13 @@ def _apply_audio_role_mappings(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except RuntimeError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        navigation = state.jobs.bridge.snapshot_navigation_state()
+        navigation = target.jobs.bridge.snapshot_navigation_state()
         completed: list[AudioRoleMappingApplication] = []
         rename_error: Exception | None = None
         try:
             for application in applications:
-                state.jobs.bridge.activate_timeline(project_id, application.timeline_id)
-                state.jobs.bridge.rename_audio_tracks(
+                target.jobs.bridge.activate_timeline(project_id, application.timeline_id)
+                target.jobs.bridge.rename_audio_tracks(
                     renamed_tracks(application.role_mapping), application.timeline_id, project_id
                 )
                 completed.append(application)
@@ -448,14 +496,14 @@ def _apply_audio_role_mappings(
         if rename_error is not None:
             for application in reversed(completed):
                 try:
-                    state.jobs.bridge.activate_timeline(project_id, application.timeline_id)
-                    state.jobs.bridge.rename_audio_tracks(
+                    target.jobs.bridge.activate_timeline(project_id, application.timeline_id)
+                    target.jobs.bridge.rename_audio_tracks(
                         original_names[application.timeline_id], application.timeline_id, project_id
                     )
                 except (ResolveBridgeError, RuntimeError) as exc:
                     rollback_errors.append(f"{application.timeline_id}: {exc}")
         try:
-            state.jobs.bridge.restore_navigation_state(navigation, expected_current_project_id=project_id)
+            target.jobs.bridge.restore_navigation_state(navigation, expected_current_project_id=project_id)
         except (ResolveBridgeError, RuntimeError) as exc:
             detail = f"audio role naming restore failed: {exc}"
             if rename_error is not None:
@@ -468,7 +516,7 @@ def _apply_audio_role_mappings(
             if rollback_errors:
                 detail += "; rollback failed: " + "; ".join(rollback_errors)
             raise HTTPException(status_code=409, detail=detail) from rename_error
-        refreshed = state.timelines.inspect_selected(
+        refreshed = target.timelines.inspect_selected(
             project_id,
             timeline_ids,
             include_internal=True,
@@ -990,7 +1038,8 @@ def _detect_resolve_install(custom_dir: str | None) -> tuple[str | None, bool, s
     return fallback, False, None
 
 
-def _build_environment_snapshot() -> dict[str, Any]:
+def _build_environment_snapshot(api_state: ApiState | None = None) -> dict[str, Any]:
+    target = api_state or state
     saved = _read_toolbox_settings()
     custom_dir = str(saved.get("resolve_install_dir") or "").strip()
     custom_python = str(saved.get("python_executable") or "").strip()
@@ -998,7 +1047,7 @@ def _build_environment_snapshot() -> dict[str, Any]:
     resolve_loaded_py = _detect_resolve_loaded_python()
     available_pythons = _discover_python3_installations(resolve_loaded_py)
     ffmpeg_path = shutil.which("ffmpeg")
-    diag = state.diagnostics.get()
+    diag = target.diagnostics.get()
     return {
         "python_version": sys.version.split()[0],
         "python_executable": sys.executable,
@@ -1196,6 +1245,83 @@ def apply_camera_tags(request: dict[str, Any] | None = None):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@app.get("/api/compress/capabilities")
+def get_compress_capabilities():
+    return detect_ffmpeg_capabilities()
+
+
+@app.post("/api/compress/scan")
+def scan_compress_media(request: ScanMediaRequest):
+    try:
+        return scan_media_paths(request.paths, recursive=request.recursive)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/compress/jobs")
+def create_compress_job(request: CompressJobCreateRequest):
+    try:
+        return state.compress.start_job(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/compress/jobs/{job_id}")
+def get_compress_job(job_id: str):
+    try:
+        return state.compress.get_job(job_id)
+    except KeyError as exc:
+        raise _not_found("compress job", job_id) from exc
+
+
+@app.post("/api/compress/jobs/{job_id}/cancel")
+def cancel_compress_job(job_id: str):
+    try:
+        return state.compress.cancel_job(job_id)
+    except KeyError as exc:
+        raise _not_found("compress job", job_id) from exc
+
+
+@app.post("/api/compress/pick-files")
+def pick_compress_video_files(request: Request):
+    client_host = request.client.host if request.client else None
+    if client_host not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+        raise HTTPException(status_code=403, detail="file picker is available only to local clients")
+    if os.name != "nt":
+        raise HTTPException(status_code=501, detail="file picker is available only on Windows")
+
+    ps_script = (
+        "Add-Type -AssemblyName System.Windows.Forms; "
+        "$d = New-Object System.Windows.Forms.OpenFileDialog; "
+        "$d.Multiselect = $true; "
+        "$d.Title = '选择要压制的视频文件'; "
+        "$d.Filter = '视频文件 (*.mp4;*.mov;*.mkv;*.mxf;*.avi;*.webm)|*.mp4;*.mov;*.mkv;*.mxf;*.avi;*.webm|所有文件 (*.*)|*.*'; "
+        "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { "
+        "$d.FileNames | ConvertTo-Json -Compress "
+        "}"
+    )
+    proc = subprocess.run(
+        ["powershell", "-NoProfile", "-STA", "-Command", ps_script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=180,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    raw = (proc.stdout or "").strip()
+    if not raw:
+        return {"cancelled": True, "paths": []}
+    try:
+        parsed = json.loads(raw)
+        paths = [parsed] if isinstance(parsed, str) else list(parsed)
+    except json.JSONDecodeError:
+        paths = [line.strip() for line in raw.splitlines() if line.strip()]
+    return {"cancelled": len(paths) == 0, "paths": paths}
+
+
 @app.post("/api/jobs/{job_id}/retry", response_model=JobInfo)
 def retry_job(job_id: str):
     try:
@@ -1214,4 +1340,5 @@ def run() -> None:
         raise RuntimeError("RESOLVE_MV_PORT must be an integer from 1 to 65535") from exc
     if port < 1 or port > 65535:
         raise RuntimeError("RESOLVE_MV_PORT must be an integer from 1 to 65535")
+    os.environ["RESOLVE_MV_PORT"] = str(port)
     uvicorn.run("resolve_multiversion.api:app", host="127.0.0.1", port=port, reload=False, workers=1)
