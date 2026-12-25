@@ -136,9 +136,11 @@ export function buildNaiveThemeOverrides(
     },
     Dropdown: {
       color: s.bgPopover,
+      dividerColor: s.borderHairline,
       optionColorHover: s.bgHover,
       optionTextColor: s.textSecondary,
       optionTextColorHover: s.textPrimary,
+      padding: "4px 2px",
       borderRadius: "8px",
       boxShadow: s.shadowPopover,
     },

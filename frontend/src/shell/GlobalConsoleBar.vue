@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp, Download, RefreshCw, Trash2 } from "@lucide/vue";
-import { computed, onBeforeUnmount, ref } from "vue";
+import { Check, ChevronDown, ChevronUp, Download, RefreshCw, Trash2 } from "@lucide/vue";
+import { NDropdown, type DropdownOption } from "naive-ui";
+import { computed, h, onBeforeUnmount, ref } from "vue";
 
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore as useAudioWorkspaceStore } from "@/modules/audio/stores/workspace";
@@ -55,16 +56,170 @@ const moduleLabelMap = computed<Record<GlobalLogModule, string>>(() => ({
   system: bi("系统", "Sys"),
 }));
 
-const filterTabs = computed<Array<{ id: FilterId; label: string }>>(() => [
-  { id: "all", label: bi("全部", "All") },
+type ModuleStatusTone = "error" | "warn" | "active" | "idle";
+
+const moduleFilterTabs = computed<Array<{ id: "all" | GlobalLogModule; label: string }>>(() => [
+  { id: "all", label: bi("全部模块", "All Modules") },
   { id: "deliver", label: bi("多版本交付", "Deliver") },
   { id: "audio", label: bi("音频命名", "Audio") },
   { id: "ncm", label: bi("音频格式转换", "Convert") },
   { id: "camera", label: bi("摄像机编号", "Camera #") },
   { id: "compress", label: bi("视频压制", "Compress") },
   { id: "system", label: bi("系统", "System") },
-  { id: "issues", label: bi("仅异常", "Issues") },
 ]);
+
+function statusToneForModule(id: "all" | GlobalLogModule): ModuleStatusTone {
+  const list =
+    id === "all" ? entries.value : entries.value.filter((item) => item.module === id);
+  if (list.length === 0) return "idle";
+  if (list.some((item) => item.level === "error")) return "error";
+  if (list.some((item) => item.level === "warn")) return "warn";
+  return "active";
+}
+
+function statusDotStyle(tone: ModuleStatusTone): Record<string, string> {
+  const base: Record<string, string> = {
+    display: "inline-block",
+    width: "6px",
+    height: "6px",
+    borderRadius: "50%",
+    flexShrink: "0",
+  };
+  if (tone === "error") {
+    return {
+      ...base,
+      background: "var(--tone-danger)",
+      boxShadow: "0 0 0 2px var(--tone-danger-soft)",
+    };
+  }
+  if (tone === "warn") {
+    return {
+      ...base,
+      background: "var(--tone-warning)",
+      boxShadow: "0 0 0 2px var(--tone-warning-soft)",
+    };
+  }
+  if (tone === "active") {
+    return {
+      ...base,
+      background: "var(--tone-success)",
+      boxShadow: "0 0 0 2px var(--tone-success-soft)",
+    };
+  }
+  return {
+    ...base,
+    background: "var(--text-muted)",
+    opacity: "0.35",
+  };
+}
+
+const activeModuleId = computed<"all" | GlobalLogModule>(() =>
+  activeFilter.value === "issues" ? "all" : activeFilter.value,
+);
+
+const activeModuleLabel = computed(() => {
+  return (
+    moduleFilterTabs.value.find((tab) => tab.id === activeModuleId.value)?.label ??
+    bi("全部模块", "All Modules")
+  );
+});
+
+const activeModuleTone = computed<ModuleStatusTone>(() =>
+  statusToneForModule(activeModuleId.value),
+);
+
+const moduleDropdownOptions = computed<DropdownOption[]>(() => {
+  const options: DropdownOption[] = [];
+  for (const tab of moduleFilterTabs.value) {
+    options.push({
+      key: tab.id,
+      label: tab.label,
+    });
+    if (tab.id === "all") {
+      options.push({
+        type: "divider",
+        key: "divider-global",
+      });
+    }
+  }
+  return options;
+});
+
+function renderModuleDropdownLabel(option: DropdownOption) {
+  if (option.type === "divider") return null;
+  const id = String(option.key) as "all" | GlobalLogModule;
+  const tone = statusToneForModule(id);
+  const selected = activeFilter.value === id;
+  const isIdle = tone === "idle";
+
+  return h(
+    "div",
+    {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "12px",
+        minWidth: "148px",
+        padding: "1px 2px",
+      },
+    },
+    [
+      h(
+        "span",
+        {
+          style: {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            minWidth: "0",
+          },
+        },
+        [
+          h("span", { style: statusDotStyle(tone), "aria-hidden": "true" }),
+          h(
+            "span",
+            {
+              style: {
+                fontSize: "12px",
+                fontWeight: selected ? "600" : id === "all" ? "500" : "400",
+                color: selected
+                  ? "var(--text-primary)"
+                  : isIdle && id !== "all"
+                    ? "var(--text-muted)"
+                    : "var(--text-secondary)",
+              },
+            },
+            String(option.label ?? ""),
+          ),
+        ],
+      ),
+      h(
+        "span",
+        {
+          style: {
+            display: "inline-flex",
+            width: "14px",
+            height: "14px",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: "0",
+            color: "var(--accent-text)",
+          },
+        },
+        selected ? [h(Check, { size: 12, strokeWidth: 2.2 })] : [],
+      ),
+    ],
+  );
+}
+
+function handleSelectModuleFilter(key: string | number): void {
+  activeFilter.value = String(key) as FilterId;
+}
+
+function toggleIssuesFilter(): void {
+  activeFilter.value = activeFilter.value === "issues" ? "all" : "issues";
+}
 
 function formatTime(timestamp: number): string {
   if (!timestamp || Number.isNaN(timestamp)) return "--:--:--";
@@ -161,26 +316,45 @@ onBeforeUnmount(() => {
       <div class="global-drawer__head">
         <div class="global-drawer__head-left">
           <span class="global-drawer__title">{{ bi("全局日志", "Global Logs") }}</span>
-          <div class="filter-tabs" role="tablist" :aria-label="bi('日志模块筛选', 'Log module filter')">
+          <NDropdown
+            trigger="click"
+            placement="top-start"
+            size="small"
+            :options="moduleDropdownOptions"
+            :render-label="renderModuleDropdownLabel"
+            @select="handleSelectModuleFilter"
+          >
             <button
-              v-for="tab in filterTabs"
-              :key="tab.id"
               type="button"
-              role="tab"
-              class="filter-tab"
-              :class="{
-                'is-active': activeFilter === tab.id,
-                'is-warn': tab.id === 'issues' && issueCount > 0,
-              }"
-              :aria-selected="activeFilter === tab.id"
-              @click="activeFilter = tab.id"
+              class="console-filter-btn"
+              :class="{ 'is-filtered': activeFilter !== 'all' && activeFilter !== 'issues' }"
+              :aria-label="bi('按模块筛选日志', 'Filter logs by module')"
             >
-              <span>{{ tab.label }}</span>
-              <span v-if="tab.id === 'issues' && issueCount > 0" class="tab-badge mono">
-                {{ issueCount }}
-              </span>
+              <span
+                class="console-filter-btn__dot"
+                :class="`is-${activeModuleTone}`"
+                aria-hidden="true"
+              />
+              <span>{{ activeModuleLabel }}</span>
+              <ChevronDown :size="12" class="console-filter-btn__caret" />
             </button>
-          </div>
+          </NDropdown>
+
+          <button
+            type="button"
+            class="filter-issues-btn"
+            :class="{
+              'is-active': activeFilter === 'issues',
+              'is-warn': issueCount > 0,
+            }"
+            :aria-pressed="activeFilter === 'issues'"
+            @click="toggleIssuesFilter"
+          >
+            <span>{{ bi("仅异常", "Issues") }}</span>
+            <span v-if="issueCount > 0" class="tab-badge mono">
+              {{ issueCount }}
+            </span>
+          </button>
         </div>
 
         <div class="global-drawer__actions">
@@ -367,20 +541,74 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.filter-tabs {
-  display: flex;
+.console-filter-btn {
+  display: inline-flex;
+  height: 24px;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
 }
 
-.filter-tab {
+.console-filter-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.console-filter-btn.is-filtered {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.console-filter-btn__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.console-filter-btn__dot.is-error {
+  background: var(--tone-danger);
+  box-shadow: 0 0 0 2px var(--tone-danger-soft);
+}
+
+.console-filter-btn__dot.is-warn {
+  background: var(--tone-warning);
+  box-shadow: 0 0 0 2px var(--tone-warning-soft);
+}
+
+.console-filter-btn__dot.is-active {
+  background: var(--tone-success);
+  box-shadow: 0 0 0 2px var(--tone-success-soft);
+}
+
+.console-filter-btn__dot.is-idle {
+  background: var(--text-muted);
+  opacity: 0.35;
+}
+
+.console-filter-btn__caret {
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.filter-issues-btn {
   display: inline-flex;
-  height: 22px;
+  height: 24px;
   align-items: center;
   gap: 5px;
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
   font-size: 11.5px;
@@ -390,19 +618,19 @@ onBeforeUnmount(() => {
   transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
 }
 
-.filter-tab:hover {
+.filter-issues-btn:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
 
-.filter-tab.is-active {
-  border-color: var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-primary);
+.filter-issues-btn.is-warn {
+  color: var(--tone-warning);
 }
 
-.filter-tab.is-warn {
-  color: var(--tone-warning);
+.filter-issues-btn.is-active {
+  border-color: var(--tone-danger-border);
+  background: var(--tone-danger-soft);
+  color: var(--tone-danger);
 }
 
 .tab-badge {
